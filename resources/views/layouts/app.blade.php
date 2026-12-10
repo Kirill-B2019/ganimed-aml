@@ -6,23 +6,24 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <title>{{ $title ? $title.' · '.config('app.name') : config('app.name') }}</title>
+        <meta name="theme-color" content="#0e0e0e">
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=ibm-plex-sans:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=manrope:400,500,600,700,800&display=swap" rel="stylesheet" />
         <link rel="icon" href="{{ asset('images/logo-gnd-mark.png') }}" type="image/png">
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body
-        class="font-sans antialiased text-ink bg-ink-paper"
+        class="font-sans antialiased text-mist"
         x-data="processingGate()"
         data-processing-title="{{ __('aml.processing_title') }}"
         data-processing-body="{{ __('aml.processing_body') }}"
     >
-        <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-ink focus:px-3 focus:py-2 focus:text-white">{{ __('aml.skip_content') }}</a>
+        <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-lime focus:px-3 focus:py-2 focus:text-ink">{{ __('aml.skip_content') }}</a>
         <div class="min-h-screen flex flex-col">
             @include('layouts.navigation')
 
             @isset($header)
-                <header class="border-b border-ink-line bg-ink-paper">
+                <header class="border-b border-line bg-ink/80 backdrop-blur-md">
                     <div class="page py-6">
                         {{ $header }}
                     </div>

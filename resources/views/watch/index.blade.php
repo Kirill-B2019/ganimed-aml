@@ -1,7 +1,7 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.watchlist')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.watchlist') }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.watchlist') }}</h1>
     </x-slot>
     @php
         $intervals = [1, 3, 7, 14, 30];
@@ -68,7 +68,7 @@
                                     @if ($item->screeningCase)
                                         <a class="ui-link" href="{{ route('cases.show', $item->screeningCase) }}">{{ $item->screeningCase->name }}</a>
                                     @else
-                                        <span class="text-ink-muted">—</span>
+                                        <span class="text-muted">—</span>
                                     @endif
                                 </td>
                                 <td>
@@ -91,17 +91,17 @@
                                     @endif
                                 </td>
                                 <td><x-verdict-badge :verdict="$item->last_verdict" /></td>
-                                <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($item->last_run_at) ?? '—' }}</td>
+                                <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($item->last_run_at) ?? '—' }}</td>
                                 <td>
                                     <form method="POST" action="{{ route('watch.destroy', $item) }}">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="text-sm text-rose-700">{{ __('aml.watch_remove') }}</button>
+                                        <button type="submit" class="text-sm text-rose hover:underline">{{ __('aml.watch_remove') }}</button>
                                     </form>
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="py-8 text-center text-ink-muted">{{ __('aml.watch_empty') }}</td></tr>
+                            <tr><td colspan="6" class="py-8 text-center text-muted">{{ __('aml.watch_empty') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

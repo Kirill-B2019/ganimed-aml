@@ -2,30 +2,32 @@
 <x-guest-layout :title="__('aml.log_in')">
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
-    <form method="POST" action="{{ route('login') }}">
+    <form method="POST" action="{{ route('login') }}" class="auth-form">
         @csrf
-        <h1 class="text-lg font-semibold tracking-tight text-ink">{{ __('aml.log_in') }}</h1>
-        <p class="mt-1 mb-5 text-sm text-ink-muted">{{ __('aml.sign_in_hint') }}</p>
 
-        <div>
-            <x-input-label for="email" :value="__('aml.email')" />
-            <x-text-input id="email" class="mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+        <div class="field">
+            <label for="email">{{ __('aml.email') }}</label>
+            <input id="email" name="email" type="email" value="{{ old('email') }}"
+                   autocomplete="username" required autofocus
+                   @class(['is-invalid' => $errors->has('email')])>
+            <x-input-error :messages="$errors->get('email')" />
         </div>
 
-        <div class="mt-4">
-            <x-input-label for="password" :value="__('aml.password')" />
-            <x-text-input id="password" class="mt-1 w-full" type="password" name="password" required autocomplete="current-password" />
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div class="field">
+            <label for="password">{{ __('aml.password') }}</label>
+            <input id="password" name="password" type="password"
+                   autocomplete="current-password" required
+                   @class(['is-invalid' => $errors->has('password')])>
+            <x-input-error :messages="$errors->get('password')" />
         </div>
 
-        <label for="remember_me" class="mt-4 inline-flex items-center">
-            <input id="remember_me" type="checkbox" class="rounded-none border-ink-line text-ink focus:ring-ink" name="remember">
-            <span class="ms-2 text-sm text-ink-muted">{{ __('aml.remember_me') }}</span>
+        <label for="remember_me" class="remember-row">
+            <input id="remember_me" type="checkbox" name="remember" class="remember-check">
+            <span class="remember-text">{{ __('aml.remember_me') }}</span>
         </label>
 
-        <div class="mt-5">
-            <x-primary-button class="w-full">{{ __('aml.log_in') }}</x-primary-button>
-        </div>
+        <button class="button button-primary button-wide" type="submit">
+            {{ __('aml.log_in') }} <span aria-hidden="true">→</span>
+        </button>
     </form>
 </x-guest-layout>

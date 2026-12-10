@@ -15,12 +15,12 @@
         $delta = $delta ?? null;
     @endphp
 
-    <div class="sticky top-14 z-20 border-b border-ink-line bg-ink-paper/95 backdrop-blur-sm">
+    <div class="sticky top-16 z-20 border-b border-line bg-ink/95 backdrop-blur-sm">
         <div class="page flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:py-2.5">
             <div class="flex min-w-0 items-center gap-3 text-sm">
-                <a href="{{ route('checks.index') }}" class="shrink-0 text-ink-muted hover:text-ink">{{ __('aml.back_history') }}</a>
-                <span class="hidden text-ink-line sm:inline">/</span>
-                <span class="hidden truncate font-mono text-ink sm:inline">{{ $check->subject }}</span>
+                <a href="{{ route('checks.index') }}" class="shrink-0 text-muted hover:text-white">{{ __('aml.back_history') }}</a>
+                <span class="hidden text-muted sm:inline">/</span>
+                <span class="hidden truncate font-mono text-mist sm:inline">{{ $check->subject }}</span>
                 <x-copy-button :text="$check->subject" class="hidden shrink-0 sm:inline" />
             </div>
             @if ($check->isCompleted() || auth()->user()->is_admin)
@@ -89,8 +89,8 @@
             <div class="ui-panel space-y-5">
                 <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
                     <div class="min-w-0">
-                        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ $reportTitle ?? __('aml.report_title') }}</h1>
-                        <p class="mt-1 text-sm text-ink-muted">
+                        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ $reportTitle ?? __('aml.report_title') }}</h1>
+                        <p class="mt-1 text-sm text-muted">
                             {{ $check->type->label() }}
                             @if ($check->chainName())
                                 · {{ $check->chainName() }}
@@ -99,7 +99,7 @@
                             · #{{ $check->id }}
                         </p>
                         @if (! empty($freshness['goplus']))
-                            <p class="mt-1 text-xs text-ink-muted">
+                            <p class="mt-1 text-xs text-muted">
                                 {{ __('aml.freshness_goplus') }} · {{ $freshness['goplus'] }}
                                 @if (! empty($freshness['trongrid']))
                                     · {{ __('aml.freshness_trongrid') }} · {{ $freshness['trongrid'] }}
@@ -110,7 +110,7 @@
                             </p>
                         @endif
                         <div class="mt-3 flex min-w-0 items-center gap-2">
-                            <span class="truncate font-mono text-sm text-ink">{{ $check->subject }}</span>
+                            <span class="truncate font-mono text-sm text-mist">{{ $check->subject }}</span>
                             <x-copy-button :text="$check->subject" class="sm:hidden" />
                         </div>
                         <div class="mt-3 flex flex-wrap gap-2">
@@ -123,12 +123,12 @@
                         </div>
                     </div>
                     <div>
-                        <div class="text-[11px] uppercase tracking-[0.08em] text-ink-muted">{{ __('aml.flag_score') }}</div>
+                        <div class="text-[11px] uppercase tracking-[0.08em] text-muted">{{ __('aml.flag_score') }}</div>
                         <div
                             @class([
                                 'mt-1 text-2xl font-semibold tabular-nums tracking-tight',
-                                'text-amber-800' => ! $riskGrade && $scoreTone === 'warning',
-                                'text-emerald-800' => ! $riskGrade && $scoreTone === 'success',
+                                'text-amber' => ! $riskGrade && $scoreTone === 'warning',
+                                'text-teal' => ! $riskGrade && $scoreTone === 'success',
                             ])
                             @style(['color: '.($riskGrade?->swatch() ?? '') => (bool) $riskGrade])
                         >{{ $check->risk_score ?? '—' }}</div>
@@ -136,7 +136,7 @@
                             <p class="mt-1 text-sm font-medium" style="color: {{ $riskGrade->swatch() }}">{{ $riskGrade->label() }}</p>
                         @endif
                         @if ($check->isCompleted() && ! empty($scoreBreakdown['formula']))
-                            <p class="mt-1 text-xs text-ink-muted">{{ $scoreBreakdown['formula'] }}</p>
+                            <p class="mt-1 text-xs text-muted">{{ $scoreBreakdown['formula'] }}</p>
                         @endif
                     </div>
                 </div>
@@ -144,8 +144,8 @@
                 @include('checks.partials.risk-grade-legend')
 
                 @if ($check->isCompleted() && ! empty($conclusion))
-                    <div class="space-y-3 border-t border-ink-line pt-5 text-sm leading-7 text-ink">
-                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">{{ __('aml.conclusion_title') }}</div>
+                    <div class="space-y-3 border-t border-line pt-5 text-sm leading-7 text-mist">
+                        <div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{{ __('aml.conclusion_title') }}</div>
                         @foreach ($conclusion as $paragraph)
                             <p>{{ $paragraph }}</p>
                         @endforeach
@@ -153,7 +153,7 @@
                 @endif
 
                 @if ($check->isCompleted())
-                    <div class="border-l-[3px] border-amber-600 bg-amber-50/80 px-4 py-3 text-sm leading-6 text-amber-950">
+                    <div class="border-l-[3px] border-amber bg-amber/10 px-4 py-3 text-sm leading-6 text-amber">
                         <div class="mb-1 font-semibold">{{ __('aml.reading_title') }}</div>
                         {{ $readingNote }}
                     </div>
@@ -162,33 +162,33 @@
 
             @if (! empty($delta))
                 <x-report-section :title="__('aml.delta_title')">
-                    <p class="mb-3 text-sm text-ink-muted">#{{ $delta['previous_id'] }}</p>
+                    <p class="mb-3 text-sm text-muted">#{{ $delta['previous_id'] }}</p>
                     <table class="w-full text-sm">
                         <thead>
-                            <tr class="text-left text-xs text-ink-muted">
+                            <tr class="text-left text-xs text-muted">
                                 <th class="pb-2 pr-4 font-medium"></th>
                                 <th class="pb-2 pr-4 font-medium">{{ __('aml.delta_from') }}</th>
                                 <th class="pb-2 font-medium">{{ __('aml.delta_to') }}</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr class="border-t border-ink-line">
-                                <td class="py-2 pr-4 text-ink-muted">{{ __('aml.verdict') }}</td>
+                            <tr class="border-t border-line">
+                                <td class="py-2 pr-4 text-muted">{{ __('aml.verdict') }}</td>
                                 <td class="py-2 pr-4">{{ $delta['verdict']['from'] }}</td>
                                 <td class="py-2">{{ $delta['verdict']['to'] }}</td>
                             </tr>
-                            <tr class="border-t border-ink-line">
-                                <td class="py-2 pr-4 text-ink-muted">{{ __('aml.score') }}</td>
+                            <tr class="border-t border-line">
+                                <td class="py-2 pr-4 text-muted">{{ __('aml.score') }}</td>
                                 <td class="py-2 pr-4 font-mono">{{ $delta['score']['from'] }}</td>
                                 <td class="py-2 font-mono">{{ $delta['score']['to'] }}</td>
                             </tr>
-                            <tr class="border-t border-ink-line">
-                                <td class="py-2 pr-4 text-ink-muted">{{ __('aml.wallet_usd') }}</td>
+                            <tr class="border-t border-line">
+                                <td class="py-2 pr-4 text-muted">{{ __('aml.wallet_usd') }}</td>
                                 <td class="py-2 pr-4 font-mono">{{ $delta['usd']['from'] }}</td>
                                 <td class="py-2 font-mono">{{ $delta['usd']['to'] }}</td>
                             </tr>
-                            <tr class="border-t border-ink-line">
-                                <td class="py-2 pr-4 text-ink-muted">{{ __('aml.delta_inflows') }}</td>
+                            <tr class="border-t border-line">
+                                <td class="py-2 pr-4 text-muted">{{ __('aml.delta_inflows') }}</td>
                                 <td class="py-2 pr-4 font-mono">{{ $delta['inflows']['from'] }}</td>
                                 <td class="py-2 font-mono">{{ $delta['inflows']['to'] }}</td>
                             </tr>
@@ -252,7 +252,7 @@
                                     <option value="review" @selected(old('verdict', $check->verdict?->value) === 'review')>{{ __('aml.verdicts.review') }}</option>
                                     <option value="block" @selected(old('verdict', $check->verdict?->value) === 'block')>{{ __('aml.verdicts.block') }}</option>
                                 </select>
-                                <p class="mt-1 text-xs text-ink-muted">{{ __('aml.override_cannot_clear') }}</p>
+                                <p class="mt-1 text-xs text-muted">{{ __('aml.override_cannot_clear') }}</p>
                             </div>
                             <div>
                                 <x-input-label for="override_note" :value="__('aml.override_note')" />
@@ -268,16 +268,16 @@
             <x-report-section :title="__('aml.object_title')">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="text-left text-xs text-ink-muted">
+                        <tr class="text-left text-xs text-muted">
                             <th class="pb-2 pr-4 font-medium">{{ __('aml.field') }}</th>
                             <th class="pb-2 font-medium">{{ __('aml.value') }}</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach ($objectRows as $i => $row)
-                            <tr class="border-t border-ink-line {{ $i % 2 === 1 ? 'bg-ink-paper' : '' }}">
-                                <td class="py-2 pr-4 text-ink-muted align-top whitespace-nowrap">{{ $row['label'] }}</td>
-                                <td class="py-2 font-mono text-[13px] text-ink break-all">
+                            <tr class="border-t border-line {{ $i % 2 === 1 ? 'bg-elevated' : '' }}">
+                                <td class="py-2 pr-4 text-muted align-top whitespace-nowrap">{{ $row['label'] }}</td>
+                                <td class="py-2 font-mono text-[13px] text-mist break-all">
                                     @if (! empty($row['href']))
                                         <a class="ui-link" href="{{ $row['href'] }}" target="_blank" rel="noopener noreferrer">{{ $row['value'] }}</a>
                                     @else
@@ -293,18 +293,18 @@
             @if ($showTokenOnchain ?? false)
                 <x-report-section :title="__('aml.tronscan_contract')" :hint="__('aml.tronscan_contract_hint')">
                     @if ($tokenTronscanError ?? '')
-                        <p class="text-sm text-rose-700">{{ __('aml.tronscan_error') }}: {{ $tokenTronscanError }}</p>
+                        <p class="text-sm text-rose">{{ __('aml.tronscan_error') }}: {{ $tokenTronscanError }}</p>
                     @elseif ($tokenTronscanSkipped ?? false)
-                        <p class="text-sm text-ink-muted">{{ __('aml.tronscan_unavailable') }}</p>
+                        <p class="text-sm text-muted">{{ __('aml.tronscan_unavailable') }}</p>
                     @elseif (empty($tronscanContract))
-                        <p class="text-sm text-ink-muted">{{ __('aml.tronscan_unavailable') }}</p>
+                        <p class="text-sm text-muted">{{ __('aml.tronscan_unavailable') }}</p>
                     @else
                         <table class="w-full text-sm">
                             <tbody>
                                 @foreach ($tronscanContract as $i => $row)
-                                    <tr class="border-t border-ink-line {{ $i % 2 === 1 ? 'bg-ink-paper' : '' }}">
-                                        <td class="py-2 pr-4 text-ink-muted align-top whitespace-nowrap">{{ $row['label'] }}</td>
-                                        <td class="py-2 font-mono text-[13px] text-ink break-all">
+                                    <tr class="border-t border-line {{ $i % 2 === 1 ? 'bg-elevated' : '' }}">
+                                        <td class="py-2 pr-4 text-muted align-top whitespace-nowrap">{{ $row['label'] }}</td>
+                                        <td class="py-2 font-mono text-[13px] text-mist break-all">
                                             @if (! empty($row['href']))
                                                 <a class="ui-link" href="{{ $row['href'] }}" target="_blank" rel="noopener noreferrer">{{ $row['value'] }}</a>
                                             @else
@@ -322,9 +322,9 @@
                         <table class="w-full text-sm">
                             <tbody>
                                 @foreach ($tokenPassport as $i => $row)
-                                    <tr class="border-t border-ink-line {{ $i % 2 === 1 ? 'bg-ink-paper' : '' }}">
-                                        <td class="py-2 pr-4 text-ink-muted align-top whitespace-nowrap">{{ $row['label'] }}</td>
-                                        <td class="py-2 font-mono text-[13px] text-ink break-all">
+                                    <tr class="border-t border-line {{ $i % 2 === 1 ? 'bg-elevated' : '' }}">
+                                        <td class="py-2 pr-4 text-muted align-top whitespace-nowrap">{{ $row['label'] }}</td>
+                                        <td class="py-2 font-mono text-[13px] text-mist break-all">
                                             @if (! empty($row['href']))
                                                 <a class="ui-link" href="{{ $row['href'] }}" target="_blank" rel="noopener noreferrer">{{ $row['value'] }}</a>
                                             @else
@@ -344,7 +344,7 @@
             @endif
 
             @if ($check->error_message)
-                <div class="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                <div class="border border-rose/30 bg-rose/10 px-4 py-3 text-sm text-rose">
                     <div class="font-medium">{{ __('aml.error') }}</div>
                     {{ $check->error_message }}
                 </div>
@@ -358,11 +358,11 @@
 
             @if ($showOnchain)
                 <x-report-section :title="__('aml.control')">
-                    <p class="text-sm leading-6 text-ink">{{ $controlNarrative }}</p>
+                    <p class="text-sm leading-6 text-mist">{{ $controlNarrative }}</p>
                     @if (! empty($signerRows))
                         <table class="mt-3 w-full text-sm">
                             <thead>
-                                <tr class="text-left text-xs text-ink-muted">
+                                <tr class="text-left text-xs text-muted">
                                     <th class="pb-2 pr-3 font-medium">{{ __('aml.signers') }}</th>
                                     <th class="pb-2 pr-3 font-medium">{{ __('aml.threshold') }}</th>
                                     <th class="pb-2 font-medium">{{ __('aml.role') }}</th>
@@ -372,15 +372,15 @@
                                 @foreach ($signerRows as $row)
                                     @php
                                         $rowBg = match ($row['tone']) {
-                                            'warning' => 'bg-amber-50',
-                                            'info' => 'bg-sky-50',
+                                            'warning' => 'bg-amber/10',
+                                            'info' => 'bg-sky/10',
                                             default => '',
                                         };
                                     @endphp
-                                    <tr class="border-t border-ink-line {{ $rowBg }}">
-                                        <td class="py-2 pr-3 font-mono text-[11px] break-all text-ink">{{ $row['address'] }}</td>
+                                    <tr class="border-t border-line {{ $rowBg }}">
+                                        <td class="py-2 pr-3 font-mono text-[11px] break-all text-mist">{{ $row['address'] }}</td>
                                         <td class="py-2 pr-3">{{ $row['weight'] }}</td>
-                                        <td class="py-2 text-ink">{{ $row['role'] }}</td>
+                                        <td class="py-2 text-mist">{{ $row['role'] }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -390,11 +390,11 @@
 
                 <x-report-section :title="__('aml.asset_narrative')" :hint="__('aml.onchain_source').': '.($onchain['source'] ?? '—')">
                     @if (! empty($assetNarrative))
-                        <p class="text-sm leading-7 text-ink">{{ $assetNarrative }}</p>
+                        <p class="text-sm leading-7 text-mist">{{ $assetNarrative }}</p>
                     @endif
                     @if (! empty($tokenPieSlices))
-                        <h3 class="mt-5 text-sm font-semibold text-ink">{{ __('aml.token_pie_title') }}</h3>
-                        <p class="mt-1 text-xs text-ink-muted">{{ __('aml.token_pie_hint') }}</p>
+                        <h3 class="mt-5 text-sm font-semibold text-mist">{{ __('aml.token_pie_title') }}</h3>
+                        <p class="mt-1 text-xs text-muted">{{ __('aml.token_pie_hint') }}</p>
                         <div class="mt-3 flex flex-col sm:flex-row sm:items-center gap-6">
                             @if (! empty($tokenPieSvg))
                                 <div class="mx-auto w-40 shrink-0 sm:mx-0">
@@ -402,10 +402,10 @@
                                 </div>
                             @endif
                             <div class="min-w-0 flex-1 space-y-3">
-                                <div class="flex w-full overflow-hidden bg-ink-line" style="height: 12px;">
+                                <div class="flex w-full overflow-hidden bg-line" style="height: 12px;">
                                     @foreach ($tokenPieSlices as $slice)
                                         @if ((int) ($slice['pct'] ?? 0) > 0)
-                                            <div style="height: 12px; width: {{ (int) $slice['pct'] }}%; background-color: {{ $slice['color'] ?? '#0C0C0D' }};"></div>
+                                            <div style="height: 12px; width: {{ (int) $slice['pct'] }}%; background-color: {{ $slice['color'] ?? '#c5ff41' }};"></div>
                                         @endif
                                     @endforeach
                                 </div>
@@ -433,12 +433,12 @@
 
                 <x-report-section :title="__('aml.balances')" :hint="__('aml.canonical_usdt_hint', ['contract' => $officialUsdt])">
                     @if (empty($balanceRows))
-                        <p class="text-sm text-ink-muted">{{ __('aml.no_balances') }}</p>
+                        <p class="text-sm text-muted">{{ __('aml.no_balances') }}</p>
                     @else
                         <div class="overflow-x-auto">
                             <table class="min-w-full text-sm">
                                 <thead>
-                                    <tr class="text-left text-xs text-ink-muted">
+                                    <tr class="text-left text-xs text-muted">
                                         <th class="pb-2 pr-4 font-medium">{{ __('aml.inflow_asset') }}</th>
                                         <th class="pb-2 pr-4 font-medium text-right">{{ __('aml.inflow_amount') }}</th>
                                         <th class="pb-2 pr-4 font-medium text-right">{{ __('aml.usd') }}</th>
@@ -452,16 +452,16 @@
                                         @php
                                             $kind = $row['kind'] ?? '';
                                             $rowClass = match ($row['tone'] ?? $kind) {
-                                                'success', 'native', 'canonical' => 'bg-emerald-50',
-                                                'warning', 'lookalike' => 'bg-amber-50',
-                                                'danger', 'noise' => 'bg-rose-50',
+                                                'success', 'native', 'canonical' => 'bg-teal/10',
+                                                'warning', 'lookalike' => 'bg-amber/10',
+                                                'danger', 'noise' => 'bg-rose/10',
                                                 default => '',
                                             };
                                         @endphp
-                                        <tr class="border-t border-ink-line {{ $rowClass }}">
-                                            <td class="py-2.5 pr-4 align-top font-medium text-ink">
+                                        <tr class="border-t border-line {{ $rowClass }}">
+                                            <td class="py-2.5 pr-4 align-top font-medium text-mist">
                                                 {{ $row['symbol'] }}
-                                                <span class="font-normal text-ink-muted">{{ $row['name'] ?? '' }}</span>
+                                                <span class="font-normal text-muted">{{ $row['name'] ?? '' }}</span>
                                             </td>
                                             <td class="py-2.5 pr-4 font-mono text-right align-top">{{ $row['amount'] }}</td>
                                             <td class="py-2.5 pr-4 font-mono text-right align-top">
@@ -471,7 +471,7 @@
                                                     —
                                                 @endif
                                             </td>
-                                            <td class="py-2.5 pr-4 font-mono text-[11px] text-ink-muted align-top break-all">
+                                            <td class="py-2.5 pr-4 font-mono text-[11px] text-muted align-top break-all">
                                                 {{ $row['contract'] ?? __('aml.native_balance') }}
                                             </td>
                                             <td class="py-2.5 pr-4 align-top">
@@ -482,10 +482,10 @@
                                                         <option value="ignore" @selected(($row['kind'] ?? '') === 'ignore')>{{ __('aml.token_kind_ignore') }}</option>
                                                     </select>
                                                 @else
-                                                    <span class="text-xs text-ink-muted">{{ __('aml.token_status_locked') }}</span>
+                                                    <span class="text-xs text-muted">{{ __('aml.token_status_locked') }}</span>
                                                 @endif
                                             </td>
-                                            <td class="py-2.5 text-ink-muted align-top">{{ $row['comment'] }}</td>
+                                            <td class="py-2.5 text-muted align-top">{{ $row['comment'] }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -496,7 +496,7 @@
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <x-report-card :title="__('aml.money_count_title')">
-                        <p class="text-xl font-semibold text-ink">{{ __('aml.wallet_usd') }}: {{ $usdSummary['formatted'] ?? '—' }}</p>
+                        <p class="text-xl font-semibold text-mist">{{ __('aml.wallet_usd') }}: {{ $usdSummary['formatted'] ?? '—' }}</p>
                         <p class="mt-2">{{ __('aml.money_count_body', ['amount' => $usdSummary['formatted'] ?? '—']) }}</p>
                     </x-report-card>
                     <x-report-card :title="__('aml.money_junk_title')">
@@ -510,7 +510,7 @@
 
                 <x-report-section :title="__('aml.inflows')" :hint="__('aml.inflow_hint')">
                     @if (! empty($inflowBars) && collect($inflowBars)->sum('value') > 0)
-                        <h3 class="text-sm font-semibold text-ink">{{ __('aml.inflow_bar_title') }}</h3>
+                        <h3 class="text-sm font-semibold text-mist">{{ __('aml.inflow_bar_title') }}</h3>
                         <div class="mt-3 space-y-2">
                             @foreach ($inflowBars as $bar)
                                 <x-report-hbar
@@ -527,7 +527,7 @@
                         </div>
                     @endif
                     @if (empty($inflowRows))
-                        <p class="text-sm text-ink-muted">{{ __('aml.no_inflows') }}</p>
+                        <p class="text-sm text-muted">{{ __('aml.no_inflows') }}</p>
                     @else
                         @include('checks.partials.flow-table', ['rows' => $inflowRows, 'peerKey' => 'from'])
                     @endif
@@ -535,21 +535,21 @@
 
                 <x-report-section :title="__('aml.outflows')" :hint="__('aml.outflow_hint')">
                     @if (empty($outflowRows))
-                        <p class="text-sm text-ink-muted">{{ __('aml.no_outflows') }}</p>
+                        <p class="text-sm text-muted">{{ __('aml.no_outflows') }}</p>
                     @else
                         @include('checks.partials.flow-table', ['rows' => $outflowRows, 'peerKey' => 'to'])
                     @endif
                 </x-report-section>
             @elseif ($isWalletReport && $check->isCompleted() && ! empty($onchain['skipped']))
                 <x-report-section :title="__('aml.balances')">
-                    <p class="text-sm text-ink-muted">{{ __('aml.onchain_unavailable') }}</p>
+                    <p class="text-sm text-muted">{{ __('aml.onchain_unavailable') }}</p>
                 </x-report-section>
             @elseif ($isWalletReport && $check->isCompleted() && ! empty($onchain['error']))
                 <x-report-section :title="__('aml.balances')">
-                    <p class="text-sm text-rose-700">{{ __('aml.onchain_error') }}: {{ $onchain['error'] }}</p>
+                    <p class="text-sm text-rose">{{ __('aml.onchain_error') }}: {{ $onchain['error'] }}</p>
                     <button
                         type="button"
-                        class="mt-3 inline-flex items-center px-4 py-2 bg-ink text-sm font-medium text-white hover:bg-ink-soft"
+                        class="mt-3 inline-flex items-center rounded-md bg-lime px-4 py-2 text-sm font-semibold text-ink transition hover:bg-lime-hover"
                         @click="retry(@js(route('checks.enrich', $check)), @js(__('aml.processing_onchain')))"
                     >{{ __('aml.processing_retry') }}</button>
                 </x-report-section>
@@ -568,14 +568,14 @@
                         @endforeach
                     </div>
                     @if ($quietRadarCount > 0)
-                        <p class="mt-3 text-xs text-ink-muted">{{ __('aml.radar_quiet', ['count' => $quietRadarCount]) }}</p>
+                        <p class="mt-3 text-xs text-muted">{{ __('aml.radar_quiet', ['count' => $quietRadarCount]) }}</p>
                     @endif
                 </x-report-section>
             @endif
 
             @if ($check->isCompleted() && $quietFlags !== [])
-                <details class="border-t border-ink-line pt-4">
-                    <summary class="cursor-pointer text-sm font-medium text-ink">{{ __('aml.flags_quiet') }} ({{ count($quietFlags) }})</summary>
+                <details class="border-t border-line pt-4">
+                    <summary class="cursor-pointer text-sm font-medium text-mist">{{ __('aml.flags_quiet') }} ({{ count($quietFlags) }})</summary>
                     <div class="mt-3">
                         @include('checks.partials.flag-table', ['rows' => $quietFlags])
                     </div>
@@ -583,13 +583,13 @@
             @endif
 
             @if ($check->isCompleted() && ! empty($scoreBreakdown['lines']))
-                <details class="border-t border-ink-line pt-4">
-                    <summary class="cursor-pointer text-sm font-medium text-ink">{{ __('aml.score_details') }}</summary>
-                    <p class="mt-3 text-sm leading-6 text-ink">{{ __('aml.score_how') }}</p>
+                <details class="border-t border-line pt-4">
+                    <summary class="cursor-pointer text-sm font-medium text-mist">{{ __('aml.score_details') }}</summary>
+                    <p class="mt-3 text-sm leading-6 text-mist">{{ __('aml.score_how') }}</p>
                     <div class="mt-4 overflow-x-auto">
                         <table class="min-w-full text-sm">
                             <thead>
-                                <tr class="text-left text-xs text-ink-muted">
+                                <tr class="text-left text-xs text-muted">
                                     <th class="pb-2 pr-4 font-medium">{{ __('aml.field') }}</th>
                                     <th class="pb-2 pr-4 font-medium">{{ __('aml.score_rule') }}</th>
                                     <th class="pb-2 font-medium text-right">{{ __('aml.score_points') }}</th>
@@ -597,15 +597,15 @@
                             </thead>
                             <tbody>
                                 @foreach ($scoreBreakdown['lines'] as $i => $line)
-                                    <tr class="border-t border-ink-line {{ ($line['severity'] ?? '') === 'block' ? 'bg-rose-50' : ($i % 2 === 1 ? 'bg-ink-paper' : '') }}">
-                                        <td class="py-2 pr-4 text-ink">{{ $line['label'] }}</td>
-                                        <td class="py-2 pr-4 text-ink-muted">{{ $line['rule'] }}</td>
+                                    <tr class="border-t border-line {{ ($line['severity'] ?? '') === 'block' ? 'bg-rose/10' : ($i % 2 === 1 ? 'bg-elevated' : '') }}">
+                                        <td class="py-2 pr-4 text-mist">{{ $line['label'] }}</td>
+                                        <td class="py-2 pr-4 text-muted">{{ $line['rule'] }}</td>
                                         <td class="py-2 font-mono text-right">{{ ((int) $line['points']) > 0 ? '+' : '' }}{{ (int) $line['points'] }}</td>
                                     </tr>
                                 @endforeach
-                                <tr class="border-t border-ink-line bg-ink-paper font-semibold">
+                                <tr class="border-t border-line bg-elevated font-semibold">
                                     <td class="py-2 pr-4">{{ __('aml.score_total') }}</td>
-                                    <td class="py-2 pr-4 text-ink-muted">{{ $scoreBreakdown['formula'] }}</td>
+                                    <td class="py-2 pr-4 text-muted">{{ $scoreBreakdown['formula'] }}</td>
                                     <td class="py-2 font-mono text-right">{{ (int) $scoreBreakdown['total'] }}</td>
                                 </tr>
                             </tbody>
@@ -628,12 +628,12 @@
                             <tbody>
                                 @foreach ($activityLogs as $log)
                                     <tr>
-                                        <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($log->created_at) ?? '—' }}</td>
+                                        <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($log->created_at) ?? '—' }}</td>
                                         <td>{{ $log->user?->name ?? '—' }}</td>
                                         <td>
                                             {{ $log->label() }}
                                             @if ($log->note())
-                                                <div class="text-xs text-ink-muted">{{ $log->note() }}</div>
+                                                <div class="text-xs text-muted">{{ $log->note() }}</div>
                                             @endif
                                         </td>
                                     </tr>
@@ -645,9 +645,9 @@
             @endif
 
             @if ($check->raw_response)
-                <details class="border-t border-ink-line pt-4">
-                    <summary class="cursor-pointer text-sm font-medium text-ink">{{ __('aml.raw_response') }}</summary>
-                    <pre class="mt-3 text-xs overflow-x-auto bg-ink-paper p-3 border border-ink-line">{{ json_encode($check->raw_response, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
+                <details class="border-t border-line pt-4">
+                    <summary class="cursor-pointer text-sm font-medium text-mist">{{ __('aml.raw_response') }}</summary>
+                    <pre class="mt-3 text-xs overflow-x-auto bg-elevated p-3 border border-line">{{ json_encode($check->raw_response, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre>
                 </details>
             @endif
         </div>

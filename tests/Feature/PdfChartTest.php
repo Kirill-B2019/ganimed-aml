@@ -102,8 +102,8 @@ class PdfChartTest extends TestCase
 
         $this->assertNotSame('', $decoded);
         $this->assertGreaterThan(20, preg_match_all('/[0-9.]+ [0-9.]+ [0-9.]+ [0-9.]+ re/', $decoded));
-        $this->assertMatchesRegularExpression('/0\.05[89]\d* 0\.46[23]\d* 0\.43[01]\d* rg/', $decoded);
-        $this->assertMatchesRegularExpression('/0\.74[45]\d* 0\.07[01]\d* 0\.23[45]\d* rg/', $decoded);
+        $this->assertMatchesRegularExpression('/0\.32\d* 0\.72\d* 0\.66\d* rg/', $decoded);
+        $this->assertMatchesRegularExpression('/0\.9[45]\d* 0\.38\d* 0\.37\d* rg/', $decoded);
     }
 
     public function test_file_pdf_omits_inflow_table_and_keeps_conclusion_first(): void

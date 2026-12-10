@@ -1,0 +1,53 @@
+/* Nexus brand kit — D:\MoskowNexus\resources\ui-source\brand-kit\tokens.css */
+:root {
+    --ink: #0e0e0e;
+    --charcoal: #191919;
+    --elevated: #2b2c2d;
+
+    --lime: #c5ff41;
+    --lime-hover: #d4ff6b;
+    --olive: #3b4725;
+
+    --teal: #52b8aa;
+    --purple: #967dff;
+    --sky: #6db4e0;
+    --rose: #f2635f;
+    --amber: #e8b640;
+
+    --mist: #eceef2;
+    --muted: #a1a3a5;
+    --muted3: #b1b2b8;
+    --muted4: #d1d3d4;
+
+    --ink-rgb: 14 14 14;
+    --charcoal-rgb: 25 25 25;
+    --elevated-rgb: 43 44 45;
+    --lime-rgb: 197 255 65;
+    --lime-hover-rgb: 212 255 107;
+    --olive-rgb: 59 71 37;
+    --teal-rgb: 82 184 170;
+    --purple-rgb: 150 125 255;
+    --sky-rgb: 109 180 224;
+    --rose-rgb: 242 99 95;
+    --amber-rgb: 232 182 64;
+    --mist-rgb: 236 238 242;
+    --muted-rgb: 161 163 165;
+    --muted3-rgb: 177 178 184;
+    --muted4-rgb: 209 211 212;
+
+    --line: rgba(255, 255, 255, .08);
+    --line2: rgba(255, 255, 255, .14);
+
+    --r-sm: 8px;
+    --r-md: 12px;
+    --r-lg: 16px;
+    --r-xl: 24px;
+
+    --shadow: 0 18px 44px rgba(0, 0, 0, .42);
+    --sb-w: 264px;
+    --top-h: 64px;
+
+    --font-head: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

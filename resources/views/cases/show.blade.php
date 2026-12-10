@@ -1,9 +1,9 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="$case->name">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ $case->name }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ $case->name }}</h1>
         @if ($case->note)
-            <p class="mt-1 text-sm text-ink-muted">{{ $case->note }}</p>
+            <p class="mt-1 text-sm text-muted">{{ $case->note }}</p>
         @endif
     </x-slot>
     <div class="py-8">
@@ -35,11 +35,11 @@
                                     </td>
                                     <td>{{ __('aml.watch_interval_n', ['n' => $item->interval_days]) }}</td>
                                     <td><x-verdict-badge :verdict="$item->last_verdict" /></td>
-                                    <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($item->last_run_at) ?? '—' }}</td>
+                                    <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($item->last_run_at) ?? '—' }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="py-8 text-center text-ink-muted">{{ __('aml.watch_empty') }}</td>
+                                    <td colspan="4" class="py-8 text-center text-muted">{{ __('aml.watch_empty') }}</td>
                                 </tr>
                             @endforelse
                         </tbody>
@@ -65,7 +65,7 @@
                                     <td class="font-mono"><a class="ui-link" href="{{ route('checks.show', $check) }}">{{ \Illuminate\Support\Str::limit($check->subject, 36) }}</a></td>
                                     <td>{{ $check->type->label() }}</td>
                                     <td><x-verdict-badge :verdict="$check->verdict" /></td>
-                                    <td class="text-ink-muted">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
+                                    <td class="text-muted">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
                                     <td>
                                         @if ($check->isCompleted())
                                             <a class="ui-link text-sm" href="{{ route('checks.pdf', [$check, 'variant' => 'file']) }}">{{ __('aml.pdf_file') }}</a>
@@ -73,7 +73,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="py-8 text-center text-ink-muted">{{ __('aml.no_checks') }}</td></tr>
+                                <tr><td colspan="5" class="py-8 text-center text-muted">{{ __('aml.no_checks') }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>

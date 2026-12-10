@@ -1,5 +1,5 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
-@props(['align' => 'right', 'width' => '48', 'contentClasses' => 'py-1 bg-white'])
+@props(['align' => 'right', 'width' => '48', 'contentClasses' => 'py-1 bg-charcoal'])
 
 @php
 $alignmentClasses = match ($align) {
@@ -21,7 +21,7 @@ $width = match ($width) {
 
     <div x-show="open"
             x-cloak
-            class="absolute z-50 mt-1 {{ $width }} border border-ink-line bg-white {{ $alignmentClasses }}"
+            class="absolute z-50 mt-1 {{ $width }} overflow-hidden rounded-lg border border-line2 bg-charcoal shadow-nexus {{ $alignmentClasses }}"
             style="display: none;"
             @click="open = false">
         <div class="{{ $contentClasses }}">

@@ -48,15 +48,15 @@ class RiskGradeViewTest extends TestCase
                 'score' => '50',
             ]), false)
             ->getContent();
-        $this->assertStringContainsString('#d97706', $html);
-        $this->assertStringContainsString('#fffbeb', $html);
+        $this->assertStringContainsString('#e8b640', $html);
+        $this->assertStringContainsString('rgba(232, 182, 64, .12)', $html);
 
         $pdf = app(CheckPdfService::class)->html($check, 'file');
         $this->assertStringContainsString(__('aml.risk_grades.elevated'), $pdf);
         $this->assertStringContainsString(__('aml.risk_grade_legend'), $pdf);
         $this->assertStringContainsString(__('aml.risk_grade_ranges.low'), $pdf);
         $this->assertStringContainsString(__('aml.risk_grade_ranges.critical'), $pdf);
-        $this->assertStringContainsString('#d97706', $pdf);
+        $this->assertStringContainsString('#e8b640', $pdf);
         $this->assertSame(RiskGrade::Elevated, RiskGrade::fromScore((int) $check->risk_score));
     }
 

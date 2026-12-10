@@ -13,18 +13,36 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['IBM Plex Sans', ...defaultTheme.fontFamily.sans],
-                mono: ['IBM Plex Mono', ...defaultTheme.fontFamily.mono],
+                sans: ['Manrope', ...defaultTheme.fontFamily.sans],
+                mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', ...defaultTheme.fontFamily.mono],
             },
             colors: {
-                ink: {
-                    DEFAULT: '#0C0C0D',
-                    soft: '#1A1A1C',
-                    muted: '#6F6E69',
-                    faint: '#9A9892',
-                    line: '#E2E0D8',
-                    paper: '#F3F2EE',
-                },
+                ink: 'rgb(var(--ink-rgb) / <alpha-value>)',
+                charcoal: 'rgb(var(--charcoal-rgb) / <alpha-value>)',
+                elevated: 'rgb(var(--elevated-rgb) / <alpha-value>)',
+                lime: 'rgb(var(--lime-rgb) / <alpha-value>)',
+                'lime-hover': 'rgb(var(--lime-hover-rgb) / <alpha-value>)',
+                olive: 'rgb(var(--olive-rgb) / <alpha-value>)',
+                mist: 'rgb(var(--mist-rgb) / <alpha-value>)',
+                muted: 'rgb(var(--muted-rgb) / <alpha-value>)',
+                muted3: 'rgb(var(--muted3-rgb) / <alpha-value>)',
+                muted4: 'rgb(var(--muted4-rgb) / <alpha-value>)',
+                teal: 'rgb(var(--teal-rgb) / <alpha-value>)',
+                purple: 'rgb(var(--purple-rgb) / <alpha-value>)',
+                sky: 'rgb(var(--sky-rgb) / <alpha-value>)',
+                amber: 'rgb(var(--amber-rgb) / <alpha-value>)',
+                rose: 'rgb(var(--rose-rgb) / <alpha-value>)',
+                line: 'var(--line)',
+                line2: 'var(--line2)',
+            },
+            borderRadius: {
+                sm: 'var(--r-sm)',
+                md: 'var(--r-md)',
+                lg: 'var(--r-lg)',
+                xl: 'var(--r-xl)',
+            },
+            boxShadow: {
+                nexus: 'var(--shadow)',
             },
             maxWidth: {
                 page: '80rem',

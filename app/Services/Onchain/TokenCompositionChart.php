@@ -9,11 +9,11 @@ class TokenCompositionChart
 {
     /** @var array<string, string> */
     private const COLORS = [
-        'native' => '#0f766e',
-        'canonical' => '#4f46e5',
-        'lookalike' => '#d97706',
-        'noise' => '#be123c',
-        'ignore' => '#64748b',
+        'native' => '#52b8aa',
+        'canonical' => '#967dff',
+        'lookalike' => '#e8b640',
+        'noise' => '#f2635f',
+        'ignore' => '#8b8f98',
     ];
 
     public function __construct(private AssetNarrativeService $narrative) {}

@@ -11,8 +11,8 @@
         target="_blank"
         rel="noopener noreferrer"
         title="{{ $raw }}"
-        {{ $attributes->merge(['class' => 'font-mono text-[11px] break-all text-ink underline decoration-ink-line hover:text-ink hover:decoration-ink']) }}
+        {{ $attributes->merge(['class' => 'font-mono text-[11px] break-all text-mist underline decoration-line hover:text-white hover:decoration-ink']) }}
     >{{ $label }}</a>
 @else
-    <span {{ $attributes->merge(['class' => 'font-mono text-[11px] break-all text-ink-muted']) }}>{{ $label }}</span>
+    <span {{ $attributes->merge(['class' => 'font-mono text-[11px] break-all text-muted']) }}>{{ $label }}</span>
 @endif

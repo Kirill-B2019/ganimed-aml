@@ -1,4 +1,4 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
-<button {{ $attributes->merge(['type' => 'submit', 'class' => 'inline-flex items-center px-3 py-1.5 border border-rose-200 bg-white text-sm font-medium text-rose-800 hover:bg-rose-50']) }}>
+<button {{ $attributes->merge(['type' => 'submit', 'class' => 'inline-flex items-center rounded-md border border-rose/30 bg-rose/10 px-3 py-1.5 text-sm font-semibold text-rose transition hover:bg-rose/20']) }}>
     {{ $slot }}
 </button>

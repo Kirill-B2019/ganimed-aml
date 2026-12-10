@@ -1,7 +1,7 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.cases')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.cases') }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.cases') }}</h1>
     </x-slot>
     <div class="py-8">
         <div class="page space-y-6">
@@ -38,14 +38,14 @@
                         @forelse ($cases as $case)
                             <tr>
                                 <td><a class="ui-link" href="{{ route('cases.show', $case) }}">{{ $case->name }}</a></td>
-                                <td class="text-ink-muted">{{ $case->note }}</td>
+                                <td class="text-muted">{{ $case->note }}</td>
                                 <td class="tabular-nums">{{ $case->checks_count }}</td>
                                 <td class="tabular-nums">{{ $case->watch_items_count }}</td>
-                                <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($case->created_at) ?? '—' }}</td>
+                                <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($case->created_at) ?? '—' }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="py-8 text-center text-ink-muted">{{ __('aml.no_cases') }}</td>
+                                <td colspan="5" class="py-8 text-center text-muted">{{ __('aml.no_cases') }}</td>
                             </tr>
                         @endforelse
                     </tbody>

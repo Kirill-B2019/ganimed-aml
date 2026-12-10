@@ -7,14 +7,14 @@
 @php
     $mark = asset('images/logo-gnd-mark.png');
     $hero = asset('images/logo-gnd.png');
-    $titleClass = $inverse ? 'text-white' : 'text-ink';
-    $amlClass = $inverse ? 'text-white/45' : 'text-ink-muted';
+    $titleClass = $inverse ? 'text-white' : 'text-mist';
+    $amlClass = $inverse ? 'text-white/45' : 'text-muted';
 @endphp
 
 @if ($variant === 'hero')
     <span {{ $attributes->merge(['class' => 'inline-flex flex-col items-center']) }}>
         <img src="{{ $hero }}" alt="GANIMED AML" width="144" height="144" class="h-36 w-36 object-contain">
-        <span class="mt-2 text-[11px] font-semibold tracking-[0.34em] text-ink-muted">AML</span>
+        <span class="mt-2 text-[11px] font-semibold tracking-[0.34em] text-muted">AML</span>
     </span>
 @elseif ($variant === 'mark')
     <img src="{{ $mark }}" alt="GANIMED AML" width="36" height="36" {{ $attributes->merge(['class' => 'h-9 w-9 object-cover']) }}>

@@ -3,8 +3,8 @@
 
 @php
 $classes = ($active ?? false)
-    ? 'block w-full px-4 py-2.5 border-l-2 border-white text-start text-sm font-medium text-white bg-white/5'
-    : 'block w-full px-4 py-2.5 border-l-2 border-transparent text-start text-sm font-medium text-white/60 hover:text-white hover:bg-white/5';
+    ? 'block w-full rounded-md px-3 py-2.5 text-start text-sm font-semibold text-lime bg-lime/10'
+    : 'block w-full rounded-md px-3 py-2.5 text-start text-sm font-semibold text-muted3 transition hover:bg-white/5 hover:text-mist';
 @endphp
 
 <a {{ $attributes->merge(['class' => $classes, 'aria-current' => ($active ?? false) ? 'page' : null]) }}>

@@ -2,8 +2,8 @@
 <x-app-layout :title="__('aml.dashboard')">
     <x-slot name="header">
         <div>
-            <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.dashboard') }}</h1>
-            <p class="mt-1 text-sm text-ink-muted">{{ __('aml.period') }}: {{ $from }} — {{ $to }}</p>
+            <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.dashboard') }}</h1>
+            <p class="mt-1 text-sm text-muted">{{ __('aml.period') }}: {{ $from }} — {{ $to }}</p>
         </div>
     </x-slot>
 
@@ -31,7 +31,7 @@
 
             <x-report-section :title="__('aml.queue_review')">
                 @if ($queue->isEmpty())
-                    <p class="text-sm text-ink-muted">{{ __('aml.no_checks') }}</p>
+                    <p class="text-sm text-muted">{{ __('aml.no_checks') }}</p>
                 @else
                     <div class="overflow-x-auto">
                         <table class="ui-table">
@@ -49,7 +49,7 @@
                                             <a class="ui-link" href="{{ route('checks.show', $check) }}">{{ \Illuminate\Support\Str::limit($check->subject, 28) }}</a>
                                         </td>
                                         <td><x-verdict-badge :verdict="$check->verdict" /></td>
-                                        <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
+                                        <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -61,9 +61,9 @@
             <x-report-section :title="__('aml.latest_checks')">
                 @if ($latest->isEmpty())
                     <div class="py-6 text-center space-y-3">
-                        <p class="text-ink-muted text-sm">{{ __('aml.no_checks') }}</p>
-                        <p class="text-ink-muted text-sm">{{ __('aml.empty_cta') }}</p>
-                        <a href="{{ route('checks.create') }}" class="inline-flex items-center px-4 py-2 bg-ink text-sm font-medium text-white hover:bg-ink-soft">{{ __('aml.start_first') }}</a>
+                        <p class="text-muted text-sm">{{ __('aml.no_checks') }}</p>
+                        <p class="text-muted text-sm">{{ __('aml.empty_cta') }}</p>
+                        <a href="{{ route('checks.create') }}" class="inline-flex items-center rounded-md bg-lime px-4 py-2 text-sm font-semibold text-ink transition hover:bg-lime-hover">{{ __('aml.start_first') }}</a>
                     </div>
                 @else
                     <div class="overflow-x-auto">
@@ -84,7 +84,7 @@
                                         </td>
                                         <td>{{ $check->type->label() }}</td>
                                         <td><x-verdict-badge :verdict="$check->verdict" /></td>
-                                        <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
+                                        <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

@@ -3,32 +3,32 @@
 
 @php
     $valueClass = $color ? '' : match ($tone) {
-        'success' => 'text-emerald-800',
-        'caution' => 'text-yellow-800',
-        'warning' => 'text-amber-800',
-        'severe' => 'text-orange-800',
-        'danger' => 'text-rose-800',
-        default => 'text-ink',
+        'success' => 'text-teal',
+        'caution' => 'text-amber',
+        'warning' => 'text-amber',
+        'severe' => 'text-amber',
+        'danger' => 'text-rose',
+        default => 'text-mist',
     };
     $stripe = $color ? '' : match ($tone) {
-        'success' => 'border-l-emerald-700',
-        'caution' => 'border-l-yellow-600',
-        'warning' => 'border-l-amber-600',
-        'severe' => 'border-l-orange-600',
-        'danger' => 'border-l-rose-700',
-        default => 'border-l-ink',
+        'success' => 'border-l-teal',
+        'caution' => 'border-l-amber',
+        'warning' => 'border-l-amber',
+        'severe' => 'border-l-amber',
+        'danger' => 'border-l-rose',
+        default => 'border-l-line2',
     };
-    $classes = 'border border-ink-line border-l-[3px] px-4 py-3 '.($fill ? '' : 'bg-white ').$stripe.($href ? ' block hover:bg-ink-paper' : '');
+    $classes = 'border border-line border-l-[3px] px-4 py-3 '.($fill ? '' : 'bg-charcoal ').$stripe.($href ? ' block transition hover:bg-white/5' : '');
 @endphp
 
 @if ($href)
     <a href="{{ $href }}" {{ $attributes->merge(['class' => $classes]) }} @style(['border-left-color: '.$color => (bool) $color, 'background-color: '.$fill => (bool) $fill])>
-        <div @class(['text-xl font-semibold leading-tight tabular-nums', $valueClass]) @style(['color: '.$color => (bool) $color])>{{ $slot }}</div>
-        <div class="mt-1 text-[11px] uppercase tracking-[0.08em] text-ink-muted">{{ $label }}</div>
+        <div class="text-[11px] uppercase tracking-[0.08em] text-muted">{{ $label }}</div>
+        <div @class(['mt-1 text-xl font-semibold leading-tight tabular-nums', $valueClass]) @style(['color: '.$color => (bool) $color])>{{ $slot }}</div>
     </a>
 @else
     <div {{ $attributes->merge(['class' => $classes]) }} @style(['border-left-color: '.$color => (bool) $color, 'background-color: '.$fill => (bool) $fill])>
-        <div @class(['text-xl font-semibold leading-tight tabular-nums', $valueClass]) @style(['color: '.$color => (bool) $color])>{{ $slot }}</div>
-        <div class="mt-1 text-[11px] uppercase tracking-[0.08em] text-ink-muted">{{ $label }}</div>
+        <div class="text-[11px] uppercase tracking-[0.08em] text-muted">{{ $label }}</div>
+        <div @class(['mt-1 text-xl font-semibold leading-tight tabular-nums', $valueClass]) @style(['color: '.$color => (bool) $color])>{{ $slot }}</div>
     </div>
 @endif

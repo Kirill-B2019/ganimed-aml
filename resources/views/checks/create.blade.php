@@ -1,7 +1,7 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.new_check')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.new_check') }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.new_check') }}</h1>
     </x-slot>
 
     @php
@@ -17,18 +17,18 @@
     <div class="py-8">
         <div class="page">
             <div class="max-w-3xl">
-            <div class="flex border-b border-ink-line overflow-x-auto" role="tablist">
+            <div class="flex border-b border-line overflow-x-auto" role="tablist">
                 @foreach ($tabs as $key => $meta)
                     <a href="{{ route('checks.create', ['tab' => $key]) }}"
                        role="tab"
                        aria-selected="{{ $tab === $key ? 'true' : 'false' }}"
-                       class="px-4 py-3 text-sm whitespace-nowrap {{ $tab === $key ? 'border-b-2 border-ink text-ink font-medium' : 'text-ink-muted hover:text-ink' }}">
+                       class="px-4 py-3 text-sm font-semibold whitespace-nowrap transition {{ $tab === $key ? 'border-b-2 border-lime text-lime' : 'text-muted hover:text-mist' }}">
                         {{ __($meta['label']) }}
                     </a>
                 @endforeach
             </div>
 
-            <p class="mt-4 text-sm leading-6 text-ink-muted">{{ __($tabs[$tab]['hint'] ?? $tabs['address']['hint']) }}</p>
+            <p class="mt-4 text-sm leading-6 text-muted">{{ __($tabs[$tab]['hint'] ?? $tabs['address']['hint']) }}</p>
 
             <div class="mt-5 max-w-xl ui-panel">
                 @if ($tab === 'address')
@@ -48,22 +48,22 @@
                         </div>
                         <div>
                             <x-input-label for="addresses" :value="__('aml.batch_addresses')" />
-                            <textarea id="addresses" name="addresses" rows="4" class="mt-1 block w-full font-mono text-sm border-ink-line" placeholder="T…">{{ old('addresses') }}</textarea>
-                            <p class="mt-1 text-xs text-ink-muted">{{ __('aml.batch_hint') }}</p>
+                            <textarea id="addresses" name="addresses" rows="4" class="ui-input mt-1 font-mono" placeholder="T…">{{ old('addresses') }}</textarea>
+                            <p class="mt-1 text-xs text-muted">{{ __('aml.batch_hint') }}</p>
                         </div>
                         <div>
                             <label class="flex items-start gap-2 text-sm">
-                                <input type="checkbox" name="deep" value="1" class="mt-0.5 rounded border-ink-line" x-model="deep">
+                                <input type="checkbox" name="deep" value="1" class="mt-0.5 h-4 w-4 accent-lime" x-model="deep">
                                 <span>{{ __('aml.deep_window') }}</span>
                             </label>
-                            <p class="mt-1 text-xs text-ink-muted">{{ __('aml.deep_window_hint') }}</p>
+                            <p class="mt-1 text-xs text-muted">{{ __('aml.deep_window_hint') }}</p>
                         </div>
                         @include('checks.partials.case-select')
                         <div>
                             <x-input-label :value="__('aml.chain')" />
                             <input type="hidden" name="chain_id" value="tron">
-                            <p class="mt-1 text-sm text-ink">Tron</p>
-                            <p class="mt-1 text-xs text-ink-muted">{{ __('aml.chain_tron_only') }}</p>
+                            <p class="mt-1 text-sm text-mist">Tron</p>
+                            <p class="mt-1 text-xs text-muted">{{ __('aml.chain_tron_only') }}</p>
                         </div>
                         <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
                     </form>
@@ -79,8 +79,8 @@
                         <div>
                             <x-input-label :value="__('aml.chain')" />
                             <input type="hidden" name="chain_id" value="tron">
-                            <p class="mt-1 text-sm text-ink">Tron</p>
-                            <p class="mt-1 text-xs text-ink-muted">{{ __('aml.chain_tron_only') }}</p>
+                            <p class="mt-1 text-sm text-mist">Tron</p>
+                            <p class="mt-1 text-xs text-muted">{{ __('aml.chain_tron_only') }}</p>
                         </div>
                         <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
                     </form>

@@ -7,7 +7,7 @@
         'success' => '#059669',
         'warning' => '#d97706',
         'danger' => '#e11d48',
-        default => '#0C0C0D',
+        default => '#c5ff41',
     };
     $rest = 100 - $pct;
 @endphp

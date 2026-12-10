@@ -1,8 +1,8 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.api')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.api') }}</h1>
-        <p class="mt-1 text-sm text-ink-muted">{{ __('aml.api_docs_intro') }}</p>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.api') }}</h1>
+        <p class="mt-1 text-sm text-muted">{{ __('aml.api_docs_intro') }}</p>
     </x-slot>
 
     @php
@@ -76,7 +76,7 @@ JSON;
         <div class="page space-y-10">
             <x-report-section :title="__('aml.api_tokens')">
                 @if ($plainTextToken)
-                    <div class="border border-amber-200 bg-amber-50 text-amber-900 p-4">
+                    <div class="border border-amber/30 bg-amber/10 text-amber p-4">
                         <div class="mb-2 flex items-center justify-between gap-3">
                             <div class="font-medium">{{ __('aml.token_created') }}</div>
                             <x-copy-button :text="$plainTextToken" />
@@ -94,12 +94,12 @@ JSON;
                     <x-primary-button>{{ __('aml.create_token') }}</x-primary-button>
                 </form>
 
-                <div class="mt-4 border border-ink-line divide-y divide-ink-line">
+                <div class="mt-4 border border-line divide-y divide-line">
                     @forelse ($tokens as $item)
                         <div class="flex items-center justify-between p-4">
                             <div>
                                 <div class="font-medium">{{ $item->name }}</div>
-                                <div class="text-sm text-slate-500">{{ $item->created_at }} @if ($item->last_used_at) · {{ $item->last_used_at }} @endif</div>
+                                <div class="text-sm text-muted">{{ $item->created_at }} @if ($item->last_used_at) · {{ $item->last_used_at }} @endif</div>
                             </div>
                             <form method="POST" action="{{ route('tokens.destroy', $item->id) }}">
                                 @csrf
@@ -108,7 +108,7 @@ JSON;
                             </form>
                         </div>
                     @empty
-                        <div class="p-6 text-slate-500">{{ __('aml.no_tokens') }}</div>
+                        <div class="p-6 text-muted">{{ __('aml.no_tokens') }}</div>
                     @endforelse
                 </div>
             </x-report-section>
@@ -116,31 +116,31 @@ JSON;
             <x-report-section :title="__('aml.api_docs_title')" :hint="__('aml.api_docs_chain')">
                 <div class="space-y-8 text-sm">
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_base') }}</h3>
-                        <div class="mt-2 flex items-center gap-2 font-mono text-slate-800">
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_base') }}</h3>
+                        <div class="mt-2 flex items-center gap-2 font-mono text-mist">
                             <span>{{ $apiBase }}</span>
                             <x-copy-button :text="$apiBase" />
                         </div>
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_auth_title') }}</h3>
-                        <p class="mt-2 leading-6 text-slate-700">{{ __('aml.api_docs_auth_body') }}</p>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_auth_title') }}</h3>
+                        <p class="mt-2 leading-6 text-muted3">{{ __('aml.api_docs_auth_body') }}</p>
                         <x-code-sample class="mt-3" :code="$authHeader" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_headers') }}</h3>
-                        <p class="mt-2 leading-6 text-slate-700">{{ __('aml.api_docs_lang') }}</p>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_headers') }}</h3>
+                        <p class="mt-2 leading-6 text-muted3">{{ __('aml.api_docs_lang') }}</p>
                         <x-code-sample class="mt-3" :code="$headers" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_endpoints') }}</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_endpoints') }}</h3>
                         <div class="mt-3 overflow-x-auto">
                             <table class="min-w-full text-sm">
                                 <thead>
-                                    <tr class="text-left text-xs text-slate-500">
+                                    <tr class="text-left text-xs text-muted">
                                         <th class="pb-2 pr-3 font-medium">{{ __('aml.api_docs_method') }}</th>
                                         <th class="pb-2 pr-3 font-medium">{{ __('aml.api_docs_path') }}</th>
                                         <th class="pb-2 pr-3 font-medium">{{ __('aml.api_docs_body') }}</th>
@@ -150,12 +150,12 @@ JSON;
                                 </thead>
                                 <tbody>
                                     @foreach ($endpoints as $row)
-                                        <tr class="border-t border-ink-line align-top">
-                                            <td class="py-2 pr-3 font-mono text-xs font-semibold {{ str_starts_with($row[0], 'P') ? 'text-ink' : 'text-ink-muted' }}">{{ $row[0] }}</td>
+                                        <tr class="border-t border-line align-top">
+                                            <td class="py-2 pr-3 font-mono text-xs font-semibold {{ str_starts_with($row[0], 'P') ? 'text-mist' : 'text-muted' }}">{{ $row[0] }}</td>
                                             <td class="py-2 pr-3 font-mono text-xs">{{ $row[1] }}</td>
-                                            <td class="py-2 pr-3 font-mono text-xs text-slate-600">{{ $row[2] }}</td>
+                                            <td class="py-2 pr-3 font-mono text-xs text-muted">{{ $row[2] }}</td>
                                             <td class="py-2 pr-3 font-mono text-xs">{{ $row[3] }}</td>
-                                            <td class="py-2 text-slate-700">{{ __('aml.'.$row[4]) }}</td>
+                                            <td class="py-2 text-muted3">{{ __('aml.'.$row[4]) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -164,38 +164,38 @@ JSON;
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_example') }} · POST /checks/address</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_example') }} · POST /checks/address</h3>
                         <x-code-sample class="mt-3" :code="$curlAddress" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_example') }} · GET /checks/{id}</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_example') }} · GET /checks/{id}</h3>
                         <x-code-sample class="mt-3" :code="$curlShow" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_example') }} · GET /checks/{id}/pdf</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_example') }} · GET /checks/{id}/pdf</h3>
                         <x-code-sample class="mt-3" :code="$curlPdf" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_example') }} · POST /checks/batch</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_example') }} · POST /checks/batch</h3>
                         <x-code-sample class="mt-3" :code="$curlBatch" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_webhook') }}</h3>
-                        <p class="mt-2 leading-6 text-slate-700">{{ __('aml.webhook_hint') }}</p>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_webhook') }}</h3>
+                        <p class="mt-2 leading-6 text-muted3">{{ __('aml.webhook_hint') }}</p>
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_response') }}</h3>
-                        <p class="mt-2 text-xs text-slate-500">{{ __('aml.api_docs_list_wrap') }}</p>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_response') }}</h3>
+                        <p class="mt-2 text-xs text-muted">{{ __('aml.api_docs_list_wrap') }}</p>
                         <x-code-sample class="mt-3" :code="$responseExample" />
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_fields') }}</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_fields') }}</h3>
                         <table class="mt-3 w-full text-sm">
                             <tbody>
                                 @foreach ([
@@ -212,9 +212,9 @@ JSON;
                                     'asset_narrative' => 'api_docs_field_narrative',
                                     'wallet_usd' => 'api_docs_field_usd',
                                 ] as $field => $help)
-                                    <tr class="border-t border-ink-line align-top">
-                                        <td class="py-2 pr-4 font-mono text-xs text-slate-600 whitespace-nowrap">{{ $field }}</td>
-                                        <td class="py-2 text-slate-700">{{ __('aml.'.$help) }}</td>
+                                    <tr class="border-t border-line align-top">
+                                        <td class="py-2 pr-4 font-mono text-xs text-muted whitespace-nowrap">{{ $field }}</td>
+                                        <td class="py-2 text-muted3">{{ __('aml.'.$help) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -222,7 +222,7 @@ JSON;
                     </div>
 
                     <div>
-                        <h3 class="font-semibold text-ink">{{ __('aml.api_docs_errors') }}</h3>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_errors') }}</h3>
                         <table class="mt-3 w-full text-sm">
                             <tbody>
                                 @foreach ([
@@ -232,9 +232,9 @@ JSON;
                                     '422' => 'api_docs_err_422',
                                     '502' => 'api_docs_err_502',
                                 ] as $code => $help)
-                                    <tr class="border-t border-ink-line">
+                                    <tr class="border-t border-line">
                                         <td class="py-2 pr-4 font-mono text-xs font-semibold w-16">{{ $code }}</td>
-                                        <td class="py-2 text-slate-700">{{ __('aml.'.$help) }}</td>
+                                        <td class="py-2 text-muted3">{{ __('aml.'.$help) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

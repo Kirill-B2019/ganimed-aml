@@ -3,12 +3,12 @@
 
 @php
     $classes = match ($tone) {
-        'success' => 'bg-emerald-50 text-emerald-900 ring-emerald-200',
-        'caution' => 'bg-yellow-50 text-yellow-900 ring-yellow-200',
-        'warning' => 'bg-amber-50 text-amber-950 ring-amber-200',
-        'severe' => 'bg-orange-50 text-orange-950 ring-orange-200',
-        'danger' => 'bg-rose-50 text-rose-900 ring-rose-200',
-        default => 'bg-ink-paper text-ink ring-ink-line',
+        'success' => 'bg-teal/10 text-teal ring-teal/30',
+        'caution' => 'bg-amber/10 text-amber ring-amber/30',
+        'warning' => 'bg-amber/10 text-amber ring-amber/30',
+        'severe' => 'bg-amber/15 text-amber ring-amber/30',
+        'danger' => 'bg-rose/10 text-rose ring-rose/30',
+        default => 'bg-elevated text-mist ring-line',
     };
 @endphp
 

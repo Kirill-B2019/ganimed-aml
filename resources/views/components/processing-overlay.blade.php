@@ -12,7 +12,7 @@
 >
     <div class="processing-card">
         <div class="processing-spinner" aria-hidden="true"></div>
-        <h2 id="processing-title" class="mt-4 text-base font-semibold text-ink" x-text="title"></h2>
-        <p id="processing-body" class="mt-2 text-sm leading-6 text-ink-muted" x-text="body"></p>
+        <h2 id="processing-title" class="mt-4 text-base font-semibold text-mist" x-text="title"></h2>
+        <p id="processing-body" class="mt-2 text-sm leading-6 text-muted" x-text="body"></p>
     </div>
 </div>

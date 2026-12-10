@@ -1,7 +1,7 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.history')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.history') }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.history') }}</h1>
     </x-slot>
 
     <div class="py-8">
@@ -80,9 +80,9 @@
                                 <td>{{ $check->type->label() }}</td>
                                 <td>{{ $check->status->label() }}</td>
                                 <td><x-verdict-badge :verdict="$check->verdict" /></td>
-                                <td class="font-mono text-ink-muted tabular-nums">{{ $check->risk_score ?? '—' }}</td>
-                                <td class="text-ink-muted">{{ $check->user?->name ?? '—' }}</td>
-                                <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
+                                <td class="font-mono text-muted tabular-nums">{{ $check->risk_score ?? '—' }}</td>
+                                <td class="text-muted">{{ $check->user?->name ?? '—' }}</td>
+                                <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($check->created_at) ?? '—' }}</td>
                                 <td>
                                     <div class="flex flex-wrap items-center gap-3">
                                         @if ($check->isCompleted())
@@ -95,7 +95,7 @@
                                             <form method="POST" action="{{ route('checks.destroy', $check) }}" onsubmit="return confirm(@js(__('aml.delete_check_confirm')))">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button type="submit" class="text-sm text-rose-800 hover:underline">{{ __('aml.delete_check') }}</button>
+                                                <button type="submit" class="text-sm text-rose hover:underline">{{ __('aml.delete_check') }}</button>
                                             </form>
                                         @endif
                                     </div>
@@ -104,8 +104,8 @@
                         @empty
                             <tr>
                                 <td colspan="8" class="py-10 text-center">
-                                    <p class="text-ink-muted">{{ __('aml.no_checks') }}</p>
-                                    <a href="{{ route('checks.create') }}" class="mt-3 inline-flex items-center px-4 py-2 bg-ink text-sm font-medium text-white hover:bg-ink-soft">{{ __('aml.start_first') }}</a>
+                                    <p class="text-muted">{{ __('aml.no_checks') }}</p>
+                                    <a href="{{ route('checks.create') }}" class="mt-3 inline-flex items-center rounded-md bg-lime px-4 py-2 text-sm font-semibold text-ink transition hover:bg-lime-hover">{{ __('aml.start_first') }}</a>
                                 </td>
                             </tr>
                         @endforelse

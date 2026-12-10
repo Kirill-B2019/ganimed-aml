@@ -1,4 +1,6 @@
 /* | KB @CerberRus00 - Nexus Invest Team */
+@import './tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -9,23 +11,60 @@
     }
 
     html {
-        color-scheme: light;
+        color-scheme: dark;
     }
 
     :focus-visible {
-        outline: 2px solid #0C0C0D;
+        outline: 2px solid #c5ff41;
         outline-offset: 2px;
     }
 
-    input[type='text'],
-    input[type='email'],
-    input[type='password'],
-    input[type='date'],
-    input[type='search'],
-    input[type='url'],
-    textarea,
-    select {
-        border-radius: 0;
+    ::selection {
+        background: var(--lime);
+        color: var(--ink);
+    }
+
+    body {
+        font-family: var(--font-body);
+        font-size: 15px;
+        line-height: 1.55;
+        background:
+            radial-gradient(1100px 500px at 85% -10%, rgba(197, 255, 65, .07), transparent 60%),
+            radial-gradient(900px 480px at -10% 110%, rgba(82, 184, 170, .06), transparent 60%),
+            var(--ink);
+        color: var(--mist);
+    }
+
+    h1, h2, h3, h4 {
+        font-family: var(--font-head);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: #fff;
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--elevated) transparent;
+    }
+
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        background: var(--elevated);
+        border-radius: 8px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
     }
 }
 
@@ -35,35 +74,93 @@
     }
 
     .ui-panel {
-        @apply border border-ink-line bg-white p-5;
+        @apply rounded-lg border border-line bg-charcoal p-5;
     }
 
     .ui-link {
-        @apply text-ink underline decoration-ink-line underline-offset-2 hover:decoration-ink;
+        @apply font-semibold text-lime underline decoration-lime/30 underline-offset-2 hover:text-lime-hover hover:decoration-lime;
+    }
+
+    .ui-input {
+        @apply block w-full rounded-md border border-line2 bg-white/5 px-3.5 py-2.5 text-sm text-mist placeholder:text-muted focus:border-lime focus:outline-none focus:ring-1 focus:ring-lime;
+    }
+
+    .ui-input.is-invalid,
+    .ui-input[aria-invalid='true'] {
+        @apply border-rose;
+    }
+
+    .ui-input:disabled {
+        @apply cursor-not-allowed opacity-50;
     }
 
     .ui-select {
-        @apply rounded-none border-ink-line bg-white text-ink focus:border-ink focus:ring-ink;
+        @apply block w-full rounded-md border border-line2 bg-white/5 px-3.5 py-2.5 pr-9 text-sm text-mist focus:border-lime focus:outline-none focus:ring-1 focus:ring-lime;
+    }
+
+    .ui-select option {
+        background: var(--charcoal);
+        color: var(--mist);
     }
 
     .ui-alert {
-        @apply border px-4 py-3 text-sm leading-6;
+        @apply rounded-md border px-4 py-3 text-sm leading-6;
+    }
+
+    .ui-badge {
+        @apply inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em];
+    }
+
+    .ui-badge-teal {
+        @apply border-teal/30 bg-teal/10 text-teal;
+    }
+
+    .ui-badge-sky {
+        @apply border-sky/30 bg-sky/10 text-sky;
+    }
+
+    .ui-badge-amber {
+        @apply border-amber/30 bg-amber/10 text-amber;
+    }
+
+    .ui-badge-purple {
+        @apply border-purple/30 bg-purple/10 text-purple;
+    }
+
+    .ui-badge-rose {
+        @apply border-rose/30 bg-rose/10 text-rose;
+    }
+
+    .ui-badge-muted {
+        @apply border-line2 bg-elevated text-muted3;
+    }
+
+    .ui-empty {
+        @apply px-5 py-10 text-center;
+    }
+
+    .ui-empty-title {
+        @apply text-base font-semibold text-mist;
+    }
+
+    .ui-empty-text {
+        @apply mt-1 text-sm text-muted;
     }
 
     .ui-alert-success {
-        @apply border-emerald-700/20 bg-emerald-50 text-emerald-950;
+        @apply border-[#52b8aa]/30 bg-[#52b8aa]/10 text-[#52b8aa];
     }
 
     .ui-alert-warning {
-        @apply border-amber-700/20 bg-amber-50 text-amber-950;
+        @apply border-[#e8b640]/30 bg-[#e8b640]/10 text-[#e8b640];
     }
 
     .ui-alert-danger {
-        @apply border-rose-700/20 bg-rose-50 text-rose-950;
+        @apply border-[#f2635f]/30 bg-[#f2635f]/10 text-[#f2635f];
     }
 
     .ui-alert-info {
-        @apply border-ink-line bg-white text-ink;
+        @apply border-white/10 bg-white/5 text-mist;
     }
 
     .ui-table {
@@ -71,7 +168,7 @@
     }
 
     .ui-table thead th {
-        @apply pb-2 pr-3 text-left text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted;
+        @apply pb-2 pr-3 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-muted;
     }
 
     .ui-table tbody td {
@@ -79,23 +176,23 @@
     }
 
     .ui-table tbody tr {
-        @apply border-t border-ink-line;
+        @apply border-t border-line;
     }
 
     .ui-table tbody tr:hover {
-        @apply bg-ink-paper;
+        @apply bg-white/5;
     }
 
     .locale-switch {
-        @apply inline-flex items-center border border-ink-line text-[11px] font-medium tracking-[0.08em];
+        @apply inline-flex items-center overflow-hidden rounded-md border border-line2 text-[11px] font-medium tracking-[0.08em];
     }
 
     .locale-switch a {
-        @apply px-2 py-1 text-ink-muted hover:text-ink;
+        @apply px-2 py-1 text-white/40 hover:text-white;
     }
 
     .locale-switch a[aria-current='true'] {
-        @apply bg-ink text-white;
+        @apply bg-[#c5ff41] text-[#0e0e0e];
     }
 
     .nav-ink .locale-switch {
@@ -107,21 +204,370 @@
     }
 
     .nav-ink .locale-switch a[aria-current='true'] {
-        @apply bg-white text-ink;
+        @apply bg-[#c5ff41] text-[#0e0e0e];
     }
 
     .processing-overlay {
-        @apply fixed inset-0 z-[80] flex items-center justify-center bg-ink/70 px-4;
+        @apply fixed inset-0 z-[80] flex items-center justify-center bg-[#0e0e0e]/80 px-4;
     }
 
     .processing-card {
-        @apply w-full max-w-sm border border-ink-line bg-white p-6 text-center;
+        @apply w-full max-w-sm rounded-lg border border-line bg-charcoal p-6 text-center shadow-nexus;
     }
 
     .processing-spinner {
-        @apply mx-auto h-8 w-8 rounded-full border-2 border-ink-line border-t-ink;
+        @apply mx-auto h-8 w-8 rounded-full border-2 border-white/15 border-t-[#c5ff41];
         animation: processing-spin 0.7s linear infinite;
     }
+}
+
+/* ── Nexus Auth / guest layout ── */
+
+.auth-page {
+    min-height: 100vh;
+    background-color: var(--ink);
+    color: var(--mist);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.auth-shell {
+    margin: 0 auto;
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+    max-width: 28rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+    text-align: center;
+}
+
+.auth-brand {
+    margin-bottom: 2.5rem;
+    display: block;
+}
+
+.auth-brand img {
+    height: 9rem;
+    width: 9rem;
+    object-fit: contain;
+}
+
+.auth-card {
+    width: 100%;
+}
+
+.auth-heading {
+    margin-bottom: 2rem;
+    text-align: center;
+}
+
+.eyebrow {
+    margin-bottom: 0.75rem;
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: rgba(197, 255, 65, 0.5);
+}
+
+.auth-heading h1 {
+    margin-bottom: 0.5rem;
+    font-size: 1.625rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+}
+
+.auth-heading p {
+    font-size: 0.875rem;
+    color: var(--muted);
+}
+
+/* ── Auth form fields (nk-field style) ── */
+
+.auth-form {
+    width: 100%;
+}
+
+.auth-form .field {
+    margin-bottom: 1.25rem;
+    text-align: left;
+}
+
+.auth-form .field label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.75);
+}
+
+.auth-form .field input[type="email"],
+.auth-form .field input[type="password"],
+.auth-form .field input[type="text"],
+.auth-form .field input[type="url"] {
+    width: 100%;
+    border: 1px solid var(--line2);
+    border-radius: var(--r-md);
+    background-color: rgba(255, 255, 255, 0.04);
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+    padding-top: 0.6875rem;
+    padding-bottom: 0.6875rem;
+    font-size: 0.875rem;
+    font-family: var(--font-body);
+    color: var(--mist);
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.auth-form .field input::placeholder {
+    color: rgba(255, 255, 255, 0.25);
+}
+
+.auth-form .field input:focus {
+    border-color: var(--lime);
+    background-color: var(--elevated);
+    box-shadow: 0 0 0 1px rgba(197, 255, 65, 0.2);
+}
+
+.auth-form .field input.is-invalid {
+    border-color: var(--rose);
+    background-color: rgba(242, 99, 95, 0.06);
+}
+
+.auth-form .field input:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Error message */
+.auth-form .field ul {
+    margin-top: 0.375rem;
+    list-style: none;
+    padding: 0;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #f2635f;
+}
+
+/* Hint text */
+.auth-form .field .hint {
+    margin-top: 0.25rem;
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.35);
+}
+
+/* ── Remember me (nk-choice style) ── */
+
+.remember-row {
+    margin-bottom: 1.5rem;
+    display: flex;
+    cursor: pointer;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.remember-check {
+    height: 1rem;
+    width: 1rem;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background-color: var(--charcoal);
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    position: relative;
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.remember-check:checked {
+    border-color: var(--lime);
+    background-color: var(--lime);
+}
+
+.remember-check:checked::after {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    width: 5px;
+    height: 9px;
+    border: solid var(--ink);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.remember-check:focus {
+    box-shadow: 0 0 0 2px rgba(197, 255, 65, 0.25);
+}
+
+.remember-text {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+/* ── Buttons (nk-btn style) ── */
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.6875rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    font-family: var(--font-body);
+    letter-spacing: 0.01em;
+    border-radius: var(--r-md);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 0.15s, opacity 0.15s, transform 0.1s;
+    text-decoration: none;
+}
+
+.button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.button:active {
+    transform: scale(0.98);
+}
+
+.button-primary {
+    background-color: var(--lime);
+    color: var(--ink);
+}
+
+.button-primary:hover:not(:disabled) {
+    background-color: var(--lime-hover);
+}
+
+.button-outline {
+    background-color: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.button-outline:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.4);
+    color: #ffffff;
+}
+
+.button-ghost {
+    background-color: transparent;
+    color: rgba(255, 255, 255, 0.5);
+}
+
+.button-ghost:hover:not(:disabled) {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.button-danger {
+    background-color: #f2635f;
+    color: #ffffff;
+}
+
+.button-danger:hover:not(:disabled) {
+    background-color: #e05550;
+}
+
+.button-wide {
+    width: 100%;
+}
+
+.button-sm {
+    padding: 0.375rem 0.875rem;
+    font-size: 0.8125rem;
+}
+
+/* ── Session status (nk-toast style) ── */
+
+.toast-success {
+    padding: 0.625rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    background-color: rgba(82, 184, 170, 0.12);
+    border: 1px solid rgba(82, 184, 170, 0.25);
+    color: #52b8aa;
+}
+
+.toast-error {
+    padding: 0.625rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    background-color: rgba(242, 99, 95, 0.12);
+    border: 1px solid rgba(242, 99, 95, 0.25);
+    color: #f2635f;
+}
+
+/* ── Auth switch / footer ── */
+
+.auth-switch {
+    margin-top: 1.5rem;
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.auth-footer {
+    margin-top: 2.5rem;
+    display: flex;
+    width: 100%;
+    max-width: 28rem;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.25);
+}
+
+.status-dot {
+    margin-right: 0.375rem;
+    display: inline-block;
+    height: 0.375rem;
+    width: 0.375rem;
+    border-radius: 9999px;
+    background-color: #52b8aa;
+}
+
+.auth-back {
+    margin-top: 1rem;
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.35);
+    text-decoration: none;
+    transition: color 0.15s;
+}
+
+.auth-back:hover {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* ── Link (nk-link style) ── */
+
+.auth-link {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(255, 255, 255, 0.45);
+    text-decoration: none;
+    transition: color 0.15s;
+}
+
+.auth-link:hover {
+    color: var(--lime);
 }
 
 @keyframes processing-spin {

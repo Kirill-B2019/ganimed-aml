@@ -21,6 +21,20 @@ class WalletGraphChart
         'internal' => '#e2e8f0',
     ];
 
+    /** @var array<string, string> */
+    private const WEB_COLORS = [
+        'subject' => '#c5ff41',
+        'eoa' => '#6db4e0',
+        'contract' => '#52b8aa',
+        'token' => '#967dff',
+        'spam' => '#f2635f',
+        'dust' => '#e8b640',
+        'unknown' => '#a1a3a5',
+        'in' => '#52b8aa',
+        'out' => '#967dff',
+        'internal' => '#a1a3a5',
+    ];
+
     /**
      * Raster-safe graph for DomPDF: php-svg-lib chokes on inline HTML SVG
      * (default black fill on lines, viewBox bugs, inherited DejaVu font).
@@ -117,9 +131,9 @@ class WalletGraphChart
             $hygiene = (string) ($edge['hygiene'] ?? '');
             $direction = (string) ($edge['direction'] ?? 'in');
             $color = match (true) {
-                $hygiene === 'spam' => self::COLORS['spam'],
-                $hygiene === 'dust' || ! empty($edge['any_dust']) => self::COLORS['dust'],
-                default => self::COLORS[$direction] ?? self::COLORS['in'],
+                $hygiene === 'spam' => $this->color('spam', $forPdf),
+                $hygiene === 'dust' || ! empty($edge['any_dust']) => $this->color('dust', $forPdf),
+                default => $this->color($direction, $forPdf),
             };
             $strokeWidth = ($hygiene === 'spam' || $hygiene === 'dust' || ! empty($edge['any_dust'])) ? 3 : 2;
             $x1 = round($placed[$from][0], 1);
@@ -262,7 +276,7 @@ class WalletGraphChart
         $out = [];
         foreach (['spam', 'dust', 'contract', 'token', 'eoa', 'unknown'] as $key) {
             if ($key === 'spam' || $key === 'dust' || isset($present[$key])) {
-                $out[$key] = self::COLORS[$key];
+                $out[$key] = $this->color($key);
             }
         }
 
@@ -278,44 +292,51 @@ class WalletGraphChart
         $id = (string) ($node['id'] ?? '');
         $kind = (string) ($node['kind'] ?? 'unknown');
         $flags = is_array($node['flags'] ?? null) ? $node['flags'] : [];
-        $fill = $this->fillColor($kind, $flags, $center);
+        $fill = $this->fillColor($kind, $flags, $center, $forPdf);
         $r = $center ? ($forPdf ? 16 : 22) : (((int) ($node['hop'] ?? 1)) >= 2 ? 11 : ($forPdf ? 13 : 15));
         $url = $forPdf ? null : TronAddress::explorerUrl($id);
         $short = htmlspecialchars(TronAddress::short($id), ENT_QUOTES | ENT_XML1, 'UTF-8');
         $cxNode = round($pos[0], 1);
         $cyNode = round($pos[1], 1);
+        $stroke = $forPdf ? '#ffffff' : '#eceef2';
+        $label = $forPdf ? '#111827' : '#eceef2';
         if ($forPdf) {
             $inner = sprintf(
-                '<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="#ffffff" stroke-width="2"></circle>',
+                '<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="2"></circle>',
                 $cxNode,
                 $cyNode,
                 $r,
-                $fill
+                $fill,
+                $stroke
             );
         } else {
             $inner = sprintf(
-                '<title>%s</title><circle cx="%s" cy="%s" r="%s" fill="%s" stroke="#fff" stroke-width="2"/>',
+                '<title>%s</title><circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="2"/>',
                 htmlspecialchars($id, ENT_QUOTES | ENT_XML1, 'UTF-8'),
                 $cxNode,
                 $cyNode,
                 $r,
-                $fill
+                $fill,
+                $stroke
             );
         }
 
         $font = $forPdf ? ' font-family="Helvetica"' : '';
         if ($center) {
             $inner .= sprintf(
-                '<text x="%s" y="%s" text-anchor="middle" font-size="%s"%s fill="#111827">%s</text>',
+                '<text x="%s" y="%s" text-anchor="middle" font-size="%s"%s fill="%s">%s</text>',
                 round($cx, 1),
                 round($cy + $r + ($forPdf ? 16 : 22), 1),
                 $forPdf ? '9' : '11',
                 $font,
+                $label,
                 $short
             );
         } else {
             if ($n !== null) {
-                $digitFill = $fill === self::COLORS['unknown'] ? '#111827' : '#ffffff';
+                $digitFill = $forPdf
+                    ? ($fill === self::COLORS['unknown'] ? '#111827' : '#ffffff')
+                    : '#0e0e0e';
                 $inner .= sprintf(
                     '<text x="%s" y="%s" text-anchor="middle" font-size="%s"%s fill="%s">%s</text>',
                     $cxNode,
@@ -328,12 +349,13 @@ class WalletGraphChart
             }
             [$lx, $ly, $anchor] = $this->outerLabel($pos[0], $pos[1], $cx, $cy, $r + ($forPdf ? 14 : 16));
             $inner .= sprintf(
-                '<text x="%s" y="%s" text-anchor="%s" font-size="%s"%s fill="#111827">%s</text>',
+                '<text x="%s" y="%s" text-anchor="%s" font-size="%s"%s fill="%s">%s</text>',
                 round($lx, 1),
                 round($ly, 1),
                 $anchor,
                 $forPdf ? '8' : '10',
                 $font,
+                $label,
                 $short
             );
         }
@@ -353,19 +375,26 @@ class WalletGraphChart
     /**
      * @param  list<string>  $flags
      */
-    public function fillColor(string $kind, array $flags, bool $center): string
+    public function fillColor(string $kind, array $flags, bool $center, bool $forPdf = false): string
     {
         if ($center) {
-            return self::COLORS['subject'];
+            return $this->color('subject', $forPdf);
         }
         if (in_array('spam', $flags, true) || $kind === 'spam') {
-            return self::COLORS['spam'];
+            return $this->color('spam', $forPdf);
         }
         if (in_array('dust', $flags, true)) {
-            return self::COLORS['dust'];
+            return $this->color('dust', $forPdf);
         }
 
-        return self::COLORS[$kind] ?? self::COLORS['unknown'];
+        return $this->color($kind, $forPdf);
+    }
+
+    private function color(string $key, bool $forPdf = false): string
+    {
+        $palette = $forPdf ? self::COLORS : self::WEB_COLORS;
+
+        return $palette[$key] ?? $palette['unknown'];
     }
 
     /**

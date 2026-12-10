@@ -1,7 +1,7 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.activity')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.activity') }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.activity') }}</h1>
     </x-slot>
     <div class="py-8">
         <div class="page">
@@ -18,11 +18,11 @@
                     <tbody>
                         @forelse ($logs as $log)
                             <tr>
-                                <td class="text-ink-muted whitespace-nowrap">{{ \App\Support\MskTime::format($log->created_at) ?? '—' }}</td>
+                                <td class="text-muted whitespace-nowrap">{{ \App\Support\MskTime::format($log->created_at) ?? '—' }}</td>
                                 <td>{{ $log->user?->name ?? '—' }}</td>
                                 <td>{{ $log->label() }}
                                     @if ($log->note())
-                                        <div class="text-xs text-ink-muted">{{ $log->note() }}</div>
+                                        <div class="text-xs text-muted">{{ $log->note() }}</div>
                                     @endif
                                 </td>
                                 <td class="font-mono">
@@ -36,7 +36,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="py-8 text-center text-ink-muted">{{ __('aml.activity_empty') }}</td></tr>
+                            <tr><td colspan="4" class="py-8 text-center text-muted">{{ __('aml.activity_empty') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

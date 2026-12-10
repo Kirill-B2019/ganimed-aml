@@ -51,33 +51,33 @@ enum RiskGrade: string
     public function css(): string
     {
         return match ($this) {
-            self::Low => 'bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200',
-            self::Moderate => 'bg-yellow-50 text-yellow-900 ring-1 ring-inset ring-yellow-200',
-            self::Elevated => 'bg-amber-50 text-amber-950 ring-1 ring-inset ring-amber-200',
-            self::High => 'bg-orange-50 text-orange-950 ring-1 ring-inset ring-orange-200',
-            self::Critical => 'bg-rose-50 text-rose-900 ring-1 ring-inset ring-rose-200',
+            self::Low => 'ui-badge-teal',
+            self::Moderate => 'ui-badge-sky',
+            self::Elevated => 'ui-badge-amber',
+            self::High => 'ui-badge-purple',
+            self::Critical => 'ui-badge-rose',
         };
     }
 
     public function swatch(): string
     {
         return match ($this) {
-            self::Low => '#059669',
-            self::Moderate => '#ca8a04',
-            self::Elevated => '#d97706',
-            self::High => '#ea580c',
-            self::Critical => '#e11d48',
+            self::Low => '#52b8aa',
+            self::Moderate => '#6db4e0',
+            self::Elevated => '#e8b640',
+            self::High => '#967dff',
+            self::Critical => '#f2635f',
         };
     }
 
     public function fill(): string
     {
         return match ($this) {
-            self::Low => '#ecfdf5',
-            self::Moderate => '#fefce8',
-            self::Elevated => '#fffbeb',
-            self::High => '#fff7ed',
-            self::Critical => '#fef2f2',
+            self::Low => 'rgba(82, 184, 170, .12)',
+            self::Moderate => 'rgba(109, 180, 224, .12)',
+            self::Elevated => 'rgba(232, 182, 64, .12)',
+            self::High => 'rgba(150, 125, 255, .12)',
+            self::Critical => 'rgba(242, 99, 95, .12)',
         };
     }
 

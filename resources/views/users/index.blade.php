@@ -1,7 +1,7 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <x-app-layout :title="__('aml.users')">
     <x-slot name="header">
-        <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ __('aml.users') }}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight text-mist">{{ __('aml.users') }}</h1>
     </x-slot>
 
     <div class="py-8">
@@ -32,7 +32,7 @@
                     <x-text-input id="password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" required />
                 </div>
                 <label class="md:col-span-2 inline-flex items-center gap-2">
-                    <input type="checkbox" name="is_admin" value="1" class="rounded border-gray-300">
+                    <input type="checkbox" name="is_admin" value="1" class="h-4 w-4 accent-lime">
                     <span>{{ __('aml.admin') }}</span>
                 </label>
                 <div>
@@ -40,27 +40,27 @@
                 </div>
             </form>
 
-            <div>
+            <div class="ui-panel overflow-x-auto">
                 <table class="ui-table">
                     <thead>
-                        <tr class="text-left text-xs text-slate-500">
-                            <th class="py-2 pr-3 font-medium">{{ __('aml.name') }}</th>
-                            <th class="py-2 pr-3 font-medium">{{ __('aml.email') }}</th>
-                            <th class="py-2 font-medium">{{ __('aml.admin') }}</th>
+                        <tr>
+                            <th>{{ __('aml.name') }}</th>
+                            <th>{{ __('aml.email') }}</th>
+                            <th>{{ __('aml.admin') }}</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($users as $i => $user)
-                            <tr class="border-t border-slate-100 {{ $i % 2 === 1 ? 'bg-slate-50' : '' }}">
-                                <td class="py-2 pr-3">{{ $user->name }}</td>
-                                <td class="py-2 pr-3">{{ $user->email }}</td>
-                                <td class="py-2">{{ $user->is_admin ? __('aml.yes') : __('aml.no') }}</td>
+                        @foreach ($users as $user)
+                            <tr>
+                                <td>{{ $user->name }}</td>
+                                <td class="text-muted">{{ $user->email }}</td>
+                                <td>{{ $user->is_admin ? __('aml.yes') : __('aml.no') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
-                <div class="pt-4">{{ $users->links() }}</div>
             </div>
+            <div class="pt-4">{{ $users->links() }}</div>
         </div>
     </div>
 </x-app-layout>

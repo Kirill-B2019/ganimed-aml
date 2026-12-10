@@ -561,8 +561,8 @@ class OnchainEnrichmentTest extends TestCase
         $svg = app(WalletGraphChart::class)->svg($result['graph']);
         $this->assertStringContainsString('tronscan.org/#/address/', $svg);
         $this->assertStringContainsString('target="_blank"', $svg);
-        $this->assertStringContainsString('#be123c', $svg);
-        $this->assertStringContainsString('#d97706', $svg);
+        $this->assertStringContainsString('#f2635f', $svg);
+        $this->assertStringContainsString('#e8b640', $svg);
         $this->assertStringNotContainsString('USDT×', $svg);
         $this->assertStringContainsString(TronAddress::short((string) $spam['id']), $svg);
         $this->assertStringContainsString(TronAddress::short((string) $dustNode['id']), $svg);
@@ -639,7 +639,7 @@ class OnchainEnrichmentTest extends TestCase
         $this->assertNotNull($dustNode);
 
         $svg = app(WalletGraphChart::class)->svg($result['graph']);
-        $this->assertStringContainsString('#d97706', $svg);
+        $this->assertStringContainsString('#e8b640', $svg);
         $this->assertStringContainsString(TronAddress::short((string) $dustNode['id']), $svg);
     }
 }

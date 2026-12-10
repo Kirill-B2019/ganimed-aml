@@ -1,11 +1,11 @@
 {{-- | KB @CerberRus00 - Nexus Invest Team --}}
 <section>
     <header>
-        <h2 class="text-lg font-medium text-ink">
+        <h2 class="text-lg font-medium text-mist">
             {{ __('Profile Information') }}
         </h2>
 
-        <p class="mt-1 text-sm text-ink-muted">
+        <p class="mt-1 text-sm text-muted">
             {{ __("Update your account's profile information and email address.") }}
         </p>
     </header>
@@ -33,16 +33,16 @@
 
             @if ($user instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! $user->hasVerifiedEmail())
                 <div>
-                    <p class="text-sm mt-2 text-ink">
+                    <p class="text-sm mt-2 text-mist">
                         {{ __('Your email address is unverified.') }}
 
-                        <button form="send-verification" class="underline text-sm text-ink-muted hover:text-ink focus:outline-none">
+                        <button form="send-verification" class="underline text-sm text-muted hover:text-white focus:outline-none">
                             {{ __('Click here to re-send the verification email.') }}
                         </button>
                     </p>
 
                     @if (session('status') === 'verification-link-sent')
-                        <p class="mt-2 font-medium text-sm text-green-600">
+                        <p class="mt-2 font-medium text-sm text-teal">
                             {{ __('A new verification link has been sent to your email address.') }}
                         </p>
                     @endif
@@ -53,7 +53,7 @@
         <div>
             <x-input-label for="webhook_url" :value="__('aml.webhook_url')" />
             <x-text-input id="webhook_url" name="webhook_url" type="url" class="mt-1 block w-full" :value="old('webhook_url', $user->webhook_url)" />
-            <p class="mt-1 text-xs text-ink-muted">{{ __('aml.webhook_hint') }}</p>
+            <p class="mt-1 text-xs text-muted">{{ __('aml.webhook_hint') }}</p>
             <x-input-error class="mt-2" :messages="$errors->get('webhook_url')" />
         </div>
         <div>
@@ -71,7 +71,7 @@
                     x-show="show"
                     x-transition
                     x-init="setTimeout(() => show = false, 2000)"
-                    class="text-sm text-ink-muted"
+                    class="text-sm text-muted"
                 >{{ __('Saved.') }}</p>
             @endif
         </div>
