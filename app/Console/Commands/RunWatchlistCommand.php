@@ -40,7 +40,12 @@ class RunWatchlistCommand extends Command
                 'last_run_at' => now(),
             ]);
 
-            if (Check::verdictRank($fresh->verdict) > Check::verdictRank($previous)) {
+            $escalated = Check::verdictRank($fresh->verdict) > Check::verdictRank($previous);
+            if (! $escalated && $source) {
+                $escalated = $this->publicAmlWorsened($source, $fresh);
+            }
+
+            if ($escalated) {
                 $logger->record($user, 'watch', $fresh, ['watch_id' => $item->id]);
                 DispatchAmlWebhookJob::forCheck('watch.alerted', $fresh->loadMissing('user'));
             }
@@ -49,5 +54,38 @@ class RunWatchlistCommand extends Command
         $this->info('Watchlist run complete ('.$due->count().').');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Alert when the PublicAML signal worsened even though the overall
+     * verdict rank stayed the same (score jump or level escalation).
+     */
+    private function publicAmlWorsened(Check $previous, Check $fresh): bool
+    {
+        $prev = $previous->providerResult(\App\Models\CheckProviderResult::PROVIDER_PUBLICAML);
+        $curr = $fresh->providerResult(\App\Models\CheckProviderResult::PROVIDER_PUBLICAML);
+
+        if (! $prev || ! $curr) {
+            return false;
+        }
+        if ($curr->status !== \App\Models\CheckProviderResult::STATUS_COMPLETED) {
+            return false;
+        }
+
+        $levelRank = fn (?string $level) => match (strtoupper((string) $level)) {
+            'CRITICAL' => 4,
+            'HIGH' => 3,
+            'MEDIUM' => 2,
+            'LOW' => 1,
+            default => 0,
+        };
+
+        if ($levelRank($curr->risk_level) > $levelRank($prev->risk_level)) {
+            return true;
+        }
+
+        $delta = (int) ($curr->risk_score ?? 0) - (int) ($prev->risk_score ?? 0);
+
+        return $delta >= (int) config('publicaml.watch_score_delta', 10);
     }
 }

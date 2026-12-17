@@ -9,8 +9,20 @@ return [
     'scan_max_attempts' => (int) env('GOPLUS_SCAN_MAX_ATTEMPTS', 12),
     'scan_poll_seconds' => (int) env('GOPLUS_SCAN_POLL_SECONDS', 10),
 
+    // Wallet networks accepted by the screening forms. Internal chain_id
+    // matches the GoPlus address_security chain identifier; PublicAML
+    // maps these to its own codes in config('publicaml.chains').
     'chains' => [
         'tron' => 'Tron',
+        '1' => 'Ethereum',
+        '56' => 'BNB Smart Chain',
+        'bitcoin' => 'Bitcoin',
+    ],
+
+    // Chains PublicAML covers but GoPlus address_security does not.
+    // Checks on these networks are finalized by the PublicAML provider.
+    'unsupported_chains' => [
+        'bitcoin',
     ],
 
     'chain_names' => [
@@ -34,5 +46,6 @@ return [
         '201022' => 'FON',
         'solana' => 'Solana',
         'tron' => 'Tron',
+        'bitcoin' => 'Bitcoin',
     ],
 ];

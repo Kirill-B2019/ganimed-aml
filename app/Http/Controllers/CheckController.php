@@ -107,6 +107,9 @@ class CheckController extends Controller
             'status' => $check->status->value,
             'verdict' => $check->verdict?->value,
             'risk_score' => $check->risk_score,
+            'publicaml_status' => $check->type->isWallet()
+                ? $check->providerResult(\App\Models\CheckProviderResult::PROVIDER_PUBLICAML)?->status
+                : null,
         ]);
     }
 

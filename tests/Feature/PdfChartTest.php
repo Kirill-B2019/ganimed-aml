@@ -197,10 +197,9 @@ class PdfChartTest extends TestCase
 
         $data = app(CheckReportPresenter::class)->data($check, true);
         $this->assertStringContainsString('<img', $data['walletGraphSvg']);
-        $this->assertStringContainsString('file:///', $data['walletGraphSvg']);
         $this->assertStringContainsString('.svg', $data['walletGraphSvg']);
         $this->assertSame(1, preg_match('/src="([^"]+)"/', $data['walletGraphSvg'], $matches));
-        $path = str_replace('/', DIRECTORY_SEPARATOR, (string) preg_replace('#^file:///#i', '', $matches[1]));
+        $path = str_replace('/', DIRECTORY_SEPARATOR, (string) $matches[1]);
         $this->assertFileExists($path);
         $svg = (string) file_get_contents($path);
         $this->assertStringContainsString('fill="none"', $svg);

@@ -46,10 +46,12 @@ TXT;
     "status": "completed",
     "verdict": "review",
     "risk_score": 20,
+    "risk_grade": "elevated",
     "locale": "en",
     "flags": [],
     "raw_response": {},
     "enrichment": {},
+    "providers": {},
     "asset_narrative": "...",
     "token_composition": [],
     "wallet_usd": { "formatted": "$0.00", "total_usd": 0 },
@@ -189,6 +191,17 @@ JSON;
                     </div>
 
                     <div>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_polling_title') }}</h3>
+                        <p class="mt-2 leading-6 text-muted3">{{ __('aml.api_docs_polling') }}</p>
+                        <p class="mt-2 leading-6 text-muted3">{{ __('aml.api_docs_batch_resp') }}</p>
+                    </div>
+
+                    <div>
+                        <h3 class="font-semibold text-mist">{{ __('aml.api_docs_graph_title') }}</h3>
+                        <p class="mt-2 leading-6 text-muted3">{{ __('aml.api_docs_graph') }}</p>
+                    </div>
+
+                    <div>
                         <h3 class="font-semibold text-mist">{{ __('aml.api_docs_response') }}</h3>
                         <p class="mt-2 text-xs text-muted">{{ __('aml.api_docs_list_wrap') }}</p>
                         <x-code-sample class="mt-3" :code="$responseExample" />
@@ -202,15 +215,24 @@ JSON;
                                     'id' => 'api_docs_field_id',
                                     'type' => 'api_docs_field_type',
                                     'subject' => 'api_docs_field_subject',
+                                    'chain_id' => 'api_docs_field_chain_id',
+                                    'chain' => 'api_docs_field_chain',
                                     'status' => 'api_docs_field_status',
                                     'verdict' => 'api_docs_field_verdict',
                                     'risk_score' => 'api_docs_field_score',
                                     'risk_grade' => 'api_docs_field_risk_grade',
+                                    'locale' => 'api_docs_field_locale',
                                     'flags' => 'api_docs_field_flags',
+                                    'providers' => 'api_docs_field_providers',
                                     'raw_response' => 'api_docs_field_raw',
                                     'enrichment' => 'api_docs_field_enrichment',
                                     'asset_narrative' => 'api_docs_field_narrative',
+                                    'token_composition' => 'api_docs_field_token_composition',
                                     'wallet_usd' => 'api_docs_field_usd',
+                                    'previous_check_id' => 'api_docs_field_previous_check_id',
+                                    'case_id' => 'api_docs_field_case_id',
+                                    'fetched_at' => 'api_docs_field_fetched_at',
+                                    'error_message' => 'api_docs_field_error',
                                 ] as $field => $help)
                                     <tr class="border-t border-line align-top">
                                         <td class="py-2 pr-4 font-mono text-xs text-muted whitespace-nowrap">{{ $field }}</td>
@@ -240,6 +262,8 @@ JSON;
                             </tbody>
                         </table>
                     </div>
+
+                    <p class="pt-2 text-xs text-muted3">| KB @CerberRus00 - Nexus Invest Team</p>
                 </div>
             </x-report-section>
         </div>

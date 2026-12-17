@@ -2,15 +2,38 @@
 @php
     $peers = $walletGraphPeers ?? [];
     $legend = $walletGraphLegend ?? [];
+    $graphSvgFull = $walletGraphSvg ?? '';
+    $graphSvgCompact = $walletGraphSvgCompact ?? '';
+    $graphHasCompact = $graphSvgCompact !== ''
+        && ($walletGraphCompactCount ?? 0) < ($walletGraphNodeCount ?? 0);
 @endphp
 @if (! empty($walletGraphPending))
     <p class="text-sm text-muted">{{ __('aml.graph_pending') }}</p>
 @endif
-@if (! empty($walletGraphSvg))
-    <div class="mt-3 overflow-x-auto">
-        <div class="min-w-[40rem] max-w-3xl mx-auto sm:min-w-0">
-            {!! $walletGraphSvg !!}
+@if ($graphSvgFull !== '')
+    <div class="mt-3" x-data="{ showAll: false }">
+        <div class="overflow-x-auto">
+            <div class="min-w-[40rem] max-w-3xl mx-auto sm:min-w-0">
+                @if ($graphHasCompact)
+                    <div x-show="! showAll">{!! $graphSvgCompact !!}</div>
+                    <div x-show="showAll" x-cloak>{!! $graphSvgFull !!}</div>
+                @else
+                    {!! $graphSvgFull !!}
+                @endif
+            </div>
         </div>
+        @if ($graphHasCompact)
+            <div class="mt-2 flex flex-wrap gap-2">
+                <button type="button" x-show="! showAll" @click="showAll = true"
+                        class="inline-flex items-center rounded-md bg-line px-3 py-1.5 text-xs font-medium text-mist transition hover:text-white">
+                    {{ __('aml.graph_show_dust', ['count' => $walletGraphDustCount ?? 0]) }}
+                </button>
+                <button type="button" x-show="showAll" x-cloak @click="showAll = false"
+                        class="inline-flex items-center rounded-md bg-line px-3 py-1.5 text-xs font-medium text-mist transition hover:text-white">
+                    {{ __('aml.graph_hide_dust') }}
+                </button>
+            </div>
+        @endif
     </div>
     @if ($legend !== [])
         <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-mist">
@@ -33,7 +56,7 @@
                             <x-tronscan-link :address="$peer['id']" :short="true" />
                             <p class="mt-1 text-xs">
                                 @foreach ($peer['status'] as $status)
-                                    <span class="mr-1 {{ $status === 'spam' ? 'text-rose' : ($status === 'dust' ? 'text-amber' : 'text-muted') }}">{{ __('aml.graph_kind_'.$status) }}</span>
+                                    <span class="mr-1 {{ in_array($status, ['spam', 'sanctioned'], true) ? 'text-rose' : ($status === 'dust' ? 'text-amber' : 'text-muted') }}">{{ __('aml.graph_kind_'.$status) }}</span>
                                 @endforeach
                             </p>
                             <p class="mt-0.5 text-xs text-muted">
@@ -64,7 +87,7 @@
                             </td>
                             <td class="py-2 pr-3">
                                 @foreach ($peer['status'] as $status)
-                                    <span class="mr-1 text-xs {{ $status === 'spam' ? 'text-rose' : ($status === 'dust' ? 'text-amber' : 'text-muted') }}">{{ __('aml.graph_kind_'.$status) }}</span>
+                                    <span class="mr-1 text-xs {{ in_array($status, ['spam', 'sanctioned'], true) ? 'text-rose' : ($status === 'dust' ? 'text-amber' : 'text-muted') }}">{{ __('aml.graph_kind_'.$status) }}</span>
                                 @endforeach
                             </td>
                             <td class="py-2 pr-3 text-muted">{{ $peer['assets'] !== '' ? $peer['assets'] : '—' }}</td>

@@ -47,6 +47,7 @@ class WatchItemController extends Controller
         $validated = $request->validate([
             'check_id' => ['nullable', 'integer'],
             'subject' => ['required_without:check_id', 'nullable', 'string', 'min:8', 'max:128'],
+            'chain_id' => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(config('goplus.chains')))],
             'interval_days' => ['nullable', 'integer', 'min:1', 'max:90'],
             'case_id' => ['nullable', 'integer'],
         ]);
@@ -67,7 +68,7 @@ class WatchItemController extends Controller
         } else {
             $subject = trim((string) $validated['subject']);
             $type = CheckType::Address;
-            $chainId = 'tron';
+            $chainId = $validated['chain_id'] ?? 'tron';
             $lastCheckId = null;
             $lastVerdict = null;
         }

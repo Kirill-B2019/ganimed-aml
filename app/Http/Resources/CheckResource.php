@@ -38,6 +38,21 @@ class CheckResource extends JsonResource
                 ? app(WalletUsdValuationService::class)->summarize($this->resource)
                 : null,
             'error_message' => $this->error_message,
+            'providers' => $this->type->isWallet()
+                ? $this->providerResults()
+                    ->orderBy('provider')
+                    ->get()
+                    ->mapWithKeys(fn ($r) => [$r->provider => [
+                        'status' => $r->status,
+                        'verdict' => $r->verdict,
+                        'risk_score' => $r->risk_score,
+                        'risk_level' => $r->risk_level,
+                        'checked_at' => $r->checked_at?->toIso8601String(),
+                        'error' => $r->error,
+                        'aggregation' => $r->aggregation,
+                    ]])
+                    ->all()
+                : null,
             'previous_check_id' => $this->previous_check_id,
             'case_id' => $this->case_id,
             'fetched_at' => is_array($this->enrichment) ? ($this->enrichment['fetched_at'] ?? null) : null,

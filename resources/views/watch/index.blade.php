@@ -21,6 +21,14 @@
                     <x-input-error class="mt-1" :messages="$errors->get('subject')" />
                 </div>
                 <div>
+                    <x-input-label for="chain_id" :value="__('aml.chain')" />
+                    <select id="chain_id" name="chain_id" class="ui-select mt-1 w-full">
+                        @foreach (config('goplus.chains') as $chainKey => $chainLabel)
+                            <option value="{{ $chainKey }}" @selected(old('chain_id', 'tron') === $chainKey)>{{ $chainLabel }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
                     <x-input-label for="interval_days" :value="__('aml.watch_interval')" />
                     <select id="interval_days" name="interval_days" class="ui-select mt-1 w-full">
                         @foreach ($intervals as $n)

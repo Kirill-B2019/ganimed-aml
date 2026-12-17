@@ -17,7 +17,12 @@ class StoreTokenCheckRequest extends FormRequest
     {
         return [
             'contract' => ['required', 'string', 'min:8', 'max:256'],
-            'chain_id' => ['required', 'string', Rule::in(array_keys(config('goplus.chains')))],
+            'chain_id' => ['required', 'string', Rule::in(
+                array_values(array_diff(
+                    array_keys(config('goplus.chains')),
+                    (array) config('goplus.unsupported_chains', [])
+                ))
+            )],
         ];
     }
 

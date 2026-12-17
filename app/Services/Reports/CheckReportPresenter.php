@@ -7,6 +7,7 @@ use App\Enums\CheckType;
 use App\Enums\CheckVerdict;
 use App\Enums\RiskGrade;
 use App\Models\Check;
+use App\Models\CheckProviderResult;
 use App\Models\User;
 use App\Support\MskTime;
 use App\Support\TronAddress;
@@ -16,6 +17,7 @@ use App\Services\Onchain\WalletGraphChart;
 use App\Services\Onchain\WalletUsdValuationService;
 use App\Services\Risk\RiskRadarService;
 use App\Services\Risk\RiskScoringService;
+use Illuminate\Support\Carbon;
 
 class CheckReportPresenter
 {
@@ -74,10 +76,21 @@ class CheckReportPresenter
         $balanceRows = $isWalletReport && $hasOnchain ? $this->balanceRows($check, $onchain, $usdSummary) : [];
         $inflowRows = $isWalletReport && $hasOnchain ? $this->inflowRows($check, $onchain) : [];
         $outflowRows = $isWalletReport && $hasOnchain ? $this->outflowRows($check, $onchain) : [];
+        $publicAml = $isWalletReport ? $this->publicAmlData($check) : null;
         $walletGraph = $isWalletReport && $hasOnchain && is_array($onchain['graph'] ?? null)
             ? $onchain['graph']
             : [];
+        if ($walletGraph !== []) {
+            $walletGraph = $this->annotateGraphSanctions($walletGraph, $publicAml);
+        }
         $walletGraphPeers = $walletGraph !== [] ? $this->graphChart->peers($walletGraph) : [];
+        $graphDefault = null;
+        $graphDefaultCount = 0;
+        $graphDustCount = 0;
+        $graphNodeTotal = 0;
+        if ($walletGraph !== [] && ($walletGraph['nodes'] ?? []) !== []) {
+            [$graphDefault, $graphDefaultCount, $graphDustCount, $graphNodeTotal] = $this->defaultWalletGraph($walletGraph);
+        }
         $nativeRow = collect($balanceRows)->first(fn ($row) => ($row['kind'] ?? '') === 'native');
         $previous = $check->previousCheck;
 
@@ -109,6 +122,9 @@ class CheckReportPresenter
             'flagRows' => $flagRows,
             'hotFlags' => $hotFlags,
             'quietFlags' => $quietFlags,
+            'publicAml' => $publicAml,
+            'providersSummary' => $isWalletReport ? $this->providersSummary($check) : [],
+            'coverage' => $isWalletReport ? $this->coverageData($check) : null,
             'scoreBreakdown' => $check->isCompleted() ? $this->scoring->breakdown($check) : null,
             'riskGrade' => $riskGrade,
             'riskGradeLegend' => $riskGrade ? RiskGrade::legend() : [],
@@ -126,13 +142,31 @@ class CheckReportPresenter
             'walletGraph' => $walletGraph,
             'walletGraphSvg' => $walletGraph === []
                 ? ''
-                : ($pdf ? $this->graphChart->pdfMarkup($walletGraph) : $this->graphChart->svg($walletGraph)),
+                : ($pdf ? $this->graphChart->pdfMarkup($graphDefault ?? $walletGraph) : $this->graphChart->svg($walletGraph)),
+            'walletGraphSvgCompact' => $graphDefault === null || $pdf
+                ? ''
+                : $this->graphChart->svg($graphDefault),
+            'walletGraphCompactCount' => $graphDefaultCount,
+            'walletGraphDustCount' => $graphDustCount,
+            'walletGraphNodeCount' => $graphNodeTotal,
             'walletGraphPeers' => $walletGraphPeers,
             'walletGraphLegend' => $walletGraphPeers !== [] ? $this->graphChart->legend($walletGraphPeers) : [],
             'walletGraphPending' => (bool) ($walletGraph['pending'] ?? false),
             'signerRows' => $isWalletReport && $hasOnchain ? $this->signerRows($check, $onchain) : [],
             'controlNarrative' => $isWalletReport && $hasOnchain ? $this->controlNarrative($check, $onchain) : '',
             'conclusion' => $this->conclusion($check, $isWalletReport && $hasOnchain, $onchain, $usdSummary, $riskGrade),
+            'outcome' => $this->walletOutcome(
+                $check,
+                $isWalletReport && $hasOnchain,
+                $onchain,
+                $usdSummary,
+                $riskGrade,
+                $publicAml,
+                $walletGraphPeers,
+                $graphNodeTotal,
+                $graphDefaultCount,
+                $graphDustCount,
+            ),
             'freshness' => $this->freshness($check, $onchain, $isWalletReport),
             'delta' => $previous ? $this->delta($previous, $check, $usdSummary, $inflowRows) : null,
         ];
@@ -163,6 +197,25 @@ class CheckReportPresenter
                 default => 'success',
             },
         ]];
+
+        $publicAmlResult = $check->providerResult(CheckProviderResult::PROVIDER_PUBLICAML);
+        if ($publicAmlResult) {
+            $paRisk = is_array($publicAmlResult->payload) && is_array($publicAmlResult->payload['risk'] ?? null)
+                ? $publicAmlResult->payload['risk']
+                : [];
+            $paLevel = $publicAmlResult->risk_level ?? ($paRisk['level'] ?? null);
+            $pills[] = [
+                'label' => 'PublicAML: '.($paLevel ?? $publicAmlResult->status),
+                'tone' => match (true) {
+                    $publicAmlResult->status === CheckProviderResult::STATUS_FAILED => 'danger',
+                    $paLevel === 'CRITICAL' => 'danger',
+                    $paLevel === 'HIGH' => 'warning',
+                    $paLevel === 'MEDIUM' => 'warning',
+                    $publicAmlResult->status === CheckProviderResult::STATUS_COMPLETED => 'success',
+                    default => 'neutral',
+                },
+            ];
+        }
 
         if ($riskGrade) {
             $pills[] = [
@@ -379,11 +432,932 @@ class CheckReportPresenter
             ? MskTime::format((string) $onchain['fetched_at'])
             : null;
 
+        $publicAml = $isWalletReport ? $check->providerResult(CheckProviderResult::PROVIDER_PUBLICAML) : null;
+
         return [
             'goplus' => $goplus !== null ? $goplus.' '.__('aml.timezone_msk') : null,
             'trongrid' => $trongrid !== null ? $trongrid.' '.__('aml.timezone_msk') : null,
+            'publicaml' => $publicAml?->checked_at
+                ? MskTime::format($publicAml->checked_at).' '.__('aml.timezone_msk')
+                : null,
             'tx_window' => $isWalletReport ? ($onchain['tx_window'] ?? null) : null,
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function publicAmlData(Check $check): ?array
+    {
+        $result = $check->providerResult(CheckProviderResult::PROVIDER_PUBLICAML);
+        if (! $result) {
+            return null;
+        }
+
+        $payload = is_array($result->payload) ? $result->payload : [];
+        $risk = is_array($payload['risk'] ?? null) ? $payload['risk'] : [];
+        $risk['exposure_direction'] = $this->paText($risk['exposure_direction'] ?? null);
+        $level = $risk['level'] ?? $result->risk_level;
+        $score = $result->risk_score ?? ($risk['score'] ?? null);
+        $axes = is_array($payload['axes'] ?? null) ? $this->paSanitizeAxes($payload['axes']) : null;
+        $counterparties = is_array($payload['counterparties'] ?? null)
+            ? array_map(fn ($cp) => is_array($cp) ? $this->paSanitizeCounterparty($cp) : $cp, $payload['counterparties'])
+            : [];
+        $counterpartiesMeta = is_array($payload['counterparties_meta'] ?? null) ? $payload['counterparties_meta'] : null;
+        $sof = is_array($payload['source_of_funds'] ?? null) ? $this->paSanitizeSof($payload['source_of_funds']) : null;
+        $activity = is_array($payload['activity'] ?? null) ? $payload['activity'] : null;
+        $riskContactRaw = is_array($payload['risk_contact'] ?? null) ? $payload['risk_contact'] : null;
+        if ($activity === null || (($activity['first_block'] ?? null) === null && ($activity['last_block'] ?? null) === null && ($activity['first_ts'] ?? null) === null)) {
+            $activity = [
+                'first_block' => $activity['first_block'] ?? $riskContactRaw['first_block'] ?? null,
+                'last_block' => $activity['last_block'] ?? $riskContactRaw['last_block'] ?? null,
+                'first_ts' => $activity['first_ts'] ?? $riskContactRaw['first_ts'] ?? null,
+                'last_ts' => $activity['last_ts'] ?? $riskContactRaw['last_ts'] ?? null,
+            ];
+        }
+        $propagatedSources = is_array($risk['propagated_sources'] ?? null)
+            ? array_map(fn ($s) => is_array($s) ? $this->paSanitizeSource($s) : $s, $risk['propagated_sources'])
+            : [];
+        $aggregation = is_array($result->aggregation) ? $result->aggregation : null;
+
+        return [
+            'status' => $result->status,
+            'status_label' => __('aml.publicaml.status_'.$result->status),
+            'tone' => $this->publicAmlTone($result->status, is_string($level) ? $level : null),
+            'level' => is_string($level) ? $level : null,
+            'level_tone' => $this->publicAmlLevelTone(is_string($level) ? $level : null),
+            'score' => $score !== null ? (float) $score : null,
+            'checked_at' => $result->checked_at ? MskTime::format($result->checked_at) : null,
+            'error' => $result->error,
+            'label' => $this->paText($payload['label'] ?? null),
+            'axes' => $axes,
+            'entity_profile' => $this->publicAmlEntityProfile($axes),
+            'designation' => $this->publicAmlDesignation($axes),
+            'activity' => $activity,
+            'activity_first' => $this->formatBlockRef($activity['first_ts'] ?? $activity['first_block'] ?? null),
+            'activity_last' => $this->formatBlockRef($activity['last_ts'] ?? $activity['last_block'] ?? null),
+            'risk_contact' => $payload['risk_contact'] ?? null,
+            'risk_contact_card' => $this->paRiskContactCard($riskContactRaw),
+            'direct_exposure' => $risk['direct_exposure'] ?? null,
+            'indirect_exposure' => $risk['indirect_exposure'] ?? null,
+            'exposure_direction' => $risk['exposure_direction'] ?? null,
+            'exposure_bars' => $this->publicAmlExposureBars($risk, $score),
+            'propagated_sources' => $propagatedSources,
+            'propagation_chains' => $this->publicAmlPropagationChains($propagatedSources),
+            'sanction_direct' => (bool) ($payload['sanction_direct'] ?? false),
+            'issuer_freeze' => (bool) ($payload['issuer_freeze'] ?? false),
+            'frozen_direct' => is_array($risk['frozen_direct'] ?? null) ? $risk['frozen_direct'] : null,
+            'tainted_funding' => (bool) ($payload['tainted_funding'] ?? false),
+            'counterparties' => $counterparties,
+            'counterparties_total' => $this->counterpartiesTotal($counterpartiesMeta, $counterparties),
+            'counterparties_meta' => $counterpartiesMeta,
+            'counterparty_bars' => $this->publicAmlCounterpartyBars($counterparties),
+            'source_of_funds' => $sof,
+            'sof_slices' => $this->publicAmlSofSlices($sof),
+            'aggregation' => $aggregation,
+            'recommended_action' => is_string($aggregation['recommended_action'] ?? null)
+                ? $aggregation['recommended_action']
+                : null,
+            'radar_axes' => $this->publicAmlRadarAxes($axes),
+            'summary' => $this->publicAmlSummary($payload, $risk, $level, $score, $axes, $sof, $counterparties, $propagatedSources, $activity),
+            'coverage' => $this->publicAmlCoverage($risk, $sof, $counterpartiesMeta, $counterparties),
+            'score_components' => $this->publicAmlScoreComponents($risk, $score, $propagatedSources),
+            'activity_span' => $this->publicAmlActivitySpan($activity, $result->checked_at?->getTimestamp()),
+        ];
+    }
+
+    /**
+     * Structured view of PublicAML risk_contact (nearest risky
+     * counterparty contact) instead of a raw JSON dump.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function paRiskContactCard(mixed $rc): ?array
+    {
+        if (! is_array($rc) || $rc === []) {
+            return null;
+        }
+        $first = is_array($rc['first'] ?? null) ? $rc['first'] : null;
+
+        return [
+            'category' => $this->paText($rc['category'] ?? null),
+            'direction' => $this->paText($rc['direction'] ?? null),
+            'hops' => is_numeric($rc['hops'] ?? null) ? (int) $rc['hops'] : null,
+            'counterparty' => is_string($rc['counterparty'] ?? null) ? $rc['counterparty'] : null,
+            'counterparty_label' => $this->paText($rc['counterparty_label'] ?? null),
+            'first_counterparty' => is_string($first['counterparty'] ?? null) ? $first['counterparty'] : null,
+            'first_label' => $this->paText($first['counterparty_label'] ?? null),
+            'first_hops' => is_numeric($first['hops'] ?? null) ? (int) $first['hops'] : null,
+            'first_at' => $this->formatBlockRef($rc['first_ts'] ?? $rc['first_block'] ?? null),
+            'last_at' => $this->formatBlockRef($rc['last_ts'] ?? $rc['last_block'] ?? null),
+            'neighbours' => is_numeric($rc['neighbours'] ?? null) ? (int) $rc['neighbours'] : null,
+            'looked_up' => is_numeric($rc['looked_up'] ?? null) ? (int) $rc['looked_up'] : null,
+            'unlocated' => is_numeric($rc['unlocated'] ?? null) ? (int) $rc['unlocated'] : null,
+            'considered' => is_array($rc['considered'] ?? null)
+                ? implode(', ', array_map('strval', $rc['considered']))
+                : null,
+        ];
+    }
+
+    /**
+     * PublicAML sometimes stores labels/categories as arrays — older
+     * payloads predate mapper normalization, so flatten them here too.
+     */
+    private function paText(mixed $value): ?string
+    {
+        if (is_array($value)) {
+            $parts = [];
+            foreach ($value as $item) {
+                if (is_scalar($item) && trim((string) $item) !== '') {
+                    $parts[] = trim((string) $item);
+                } elseif (is_array($item)) {
+                    $nested = $this->paText($item);
+                    if ($nested !== null) {
+                        $parts[] = $nested;
+                    }
+                }
+            }
+
+            return $parts === [] ? null : implode(', ', $parts);
+        }
+
+        return is_scalar($value) && trim((string) $value) !== '' ? trim((string) $value) : (is_string($value) ? $value : null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $axes
+     * @return array<string, mixed>
+     */
+    private function paSanitizeAxes(array $axes): array
+    {
+        foreach ($axes as $name => $axis) {
+            if (is_array($axis) && array_key_exists('category', $axis)) {
+                $axes[$name]['category'] = $this->paText($axis['category']);
+            }
+        }
+
+        return $axes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $cp
+     * @return array<string, mixed>
+     */
+    private function paSanitizeCounterparty(array $cp): array
+    {
+        if (is_array($cp['brand'] ?? null)) {
+            $brand = $cp['brand'];
+            $cp['brand'] = $this->paText($brand['display_name'] ?? $brand['name'] ?? $brand['detail'] ?? null);
+        }
+        foreach (['label', 'brand', 'category'] as $key) {
+            if (array_key_exists($key, $cp)) {
+                $cp[$key] = $this->paText($cp[$key]);
+            }
+        }
+        if (is_string($cp['brand'] ?? null)) {
+            $norm = fn (string $s): string => mb_strtolower((string) preg_replace('/[^a-z0-9]/u', '', $s));
+            $labelNorm = $norm((string) ($cp['label'] ?? ''));
+            $parts = [];
+            $seen = [];
+            $skipWords = ['label', 'brand', 'slug', 'name', 'id', 'type'];
+            foreach (explode(',', $cp['brand']) as $part) {
+                $part = trim($part);
+                $key = $norm($part);
+                if ($part === '' || str_starts_with($part, '/') || isset($seen[$key]) || in_array($key, $skipWords, true) || ($labelNorm !== '' && $key === $labelNorm)) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $parts[] = $part;
+            }
+            $cp['brand'] = $parts === [] ? null : implode(', ', $parts);
+        }
+
+        return $cp;
+    }
+
+    /**
+     * @param  array<string, mixed>  $source
+     * @return array<string, mixed>
+     */
+    private function paSanitizeSource(array $source): array
+    {
+        foreach (['category', 'src_label', 'via_label', 'direction', 'source'] as $key) {
+            if (array_key_exists($key, $source)) {
+                $source[$key] = $this->paText($source[$key]);
+            }
+        }
+
+        return $source;
+    }
+
+    /**
+     * @param  array<string, mixed>  $sof
+     * @return array<string, mixed>
+     */
+    private function paSanitizeSof(array $sof): array
+    {
+        if (is_array($sof['top_sources'] ?? null)) {
+            $sof['top_sources'] = array_map(
+                fn ($s) => is_array($s) ? $this->paSanitizeSource($s) : $s,
+                $sof['top_sources'],
+            );
+        }
+
+        return $sof;
+    }
+
+    /**
+     * Executive summary: 3-6 plain-language sentences assembled from
+     * already-mapped PublicAML fields.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $risk
+     * @param  array<string, mixed>|null  $axes
+     * @param  array<string, mixed>|null  $sof
+     * @param  list<array<string, mixed>>  $counterparties
+     * @param  list<array<string, mixed>>  $propagatedSources
+     * @param  array<string, mixed>|null  $activity
+     * @return list<string>
+     */
+    private function publicAmlSummary(
+        array $payload,
+        array $risk,
+        mixed $level,
+        mixed $score,
+        ?array $axes,
+        ?array $sof,
+        array $counterparties,
+        array $propagatedSources,
+        ?array $activity,
+    ): array {
+        $sentences = [];
+
+        if ((bool) ($payload['sanction_direct'] ?? false)) {
+            $sentences[] = __('aml.publicaml.summary_sanction', [
+                'label' => $payload['label'] ?? '—',
+            ]);
+        }
+
+        $levelStr = is_string($level) ? strtoupper($level) : null;
+        if ($levelStr !== null) {
+            $sentences[] = __('aml.publicaml.summary_level', [
+                'level' => $levelStr,
+                'score' => $score !== null ? (int) round((float) $score) : '—',
+            ]);
+        }
+
+        $first = $this->formatBlockRef($activity['first_ts'] ?? $activity['first_block'] ?? null);
+        $last = $this->formatBlockRef($activity['last_ts'] ?? $activity['last_block'] ?? null);
+        if ($first !== null && $last !== null) {
+            $sentences[] = __('aml.publicaml.summary_activity', [
+                'first' => $first,
+                'last' => $last,
+            ]);
+        }
+
+        $topSource = null;
+        $topPct = null;
+        foreach (is_array($sof['top_sources'] ?? null) ? $sof['top_sources'] : [] as $src) {
+            if (is_array($src) && isset($src['percentage']) && is_numeric($src['percentage'])) {
+                if ($topPct === null || (float) $src['percentage'] > $topPct) {
+                    $topPct = (float) $src['percentage'];
+                    $topSource = (string) ($src['label'] ?? $src['category'] ?? '—');
+                }
+            }
+        }
+        $sofRisk = null;
+        foreach (['risk_summary', 'inflow_risk'] as $sofKey) {
+            if (is_string($sof[$sofKey] ?? null) && $sof[$sofKey] !== '') {
+                $sofRisk = $sof[$sofKey];
+                break;
+            }
+        }
+        if ($sofRisk !== null || $topSource !== null) {
+            $sentences[] = __('aml.publicaml.summary_sof', [
+                'risk' => $sofRisk ?? '—',
+                'label' => $topSource ?? '—',
+                'pct' => $topPct !== null ? (int) round($topPct) : '—',
+            ]);
+        }
+
+        $sanctionedCps = count(array_filter($counterparties, fn ($cp) => is_array($cp) && ($cp['sanctioned'] ?? false)));
+        if ($sanctionedCps > 0) {
+            $sentences[] = __('aml.publicaml.summary_counterparties', ['count' => $sanctionedCps]);
+        }
+
+        $direction = $risk['exposure_direction'] ?? null;
+        if (is_string($direction) && $direction !== '') {
+            $sentences[] = __('aml.publicaml.summary_exposure', ['direction' => $direction]);
+        }
+
+        $minHops = null;
+        foreach ($propagatedSources as $src) {
+            if (is_array($src) && isset($src['hops']) && is_numeric($src['hops'])) {
+                $hops = (int) $src['hops'];
+                $minHops = $minHops === null ? $hops : min($minHops, $hops);
+            }
+        }
+        if ($minHops !== null && $minHops >= 1) {
+            $sentences[] = __('aml.publicaml.summary_hops', ['hops' => $minHops]);
+        }
+
+        if ($sentences === [] && in_array($levelStr, ['LOW', null], true)) {
+            $sentences[] = __('aml.publicaml.summary_clean');
+        }
+
+        return $sentences;
+    }
+
+    /**
+     * Data-coverage chips: how much of the PublicAML payload actually
+     * answered (scored flag, SoF coverage, counterparties completeness).
+     *
+     * @param  array<string, mixed>  $risk
+     * @param  array<string, mixed>|null  $sof
+     * @param  array<string, mixed>|null  $meta
+     * @param  list<array<string, mixed>>  $counterparties
+     * @return array<string, mixed>
+     */
+    private function publicAmlCoverage(array $risk, ?array $sof, ?array $meta, array $counterparties): array
+    {
+        $scored = $risk['scored'] ?? null;
+        $sofComplete = $sof['coverage_complete'] ?? null;
+        $returned = null;
+        $total = null;
+        if (is_array($meta)) {
+            foreach (['returned', 'count'] as $key) {
+                if (isset($meta[$key]) && is_numeric($meta[$key])) {
+                    $returned = (int) $meta[$key];
+                    break;
+                }
+            }
+            foreach (['total', 'total_count', 'in_window'] as $key) {
+                if (isset($meta[$key]) && is_numeric($meta[$key])) {
+                    $total = (int) $meta[$key];
+                    break;
+                }
+            }
+        }
+        if ($returned === null && $counterparties !== []) {
+            $returned = count($counterparties);
+        }
+
+        return [
+            'scored' => is_bool($scored) ? $scored : (is_numeric($scored) ? (bool) $scored : null),
+            'sof_complete' => is_bool($sofComplete) ? $sofComplete : (is_numeric($sofComplete) ? (bool) $sofComplete : null),
+            'counterparties_returned' => $returned,
+            'counterparties_total' => $total,
+            'sanctioned_counterparties' => count(array_filter($counterparties, fn ($cp) => is_array($cp) && ($cp['sanctioned'] ?? false))),
+        ];
+    }
+
+    /**
+     * Score explainability: main drivers behind the PublicAML score.
+     *
+     * @param  array<string, mixed>  $risk
+     * @param  list<array<string, mixed>>  $propagatedSources
+     * @return list<array{key: string, label: string, value: float, tone: string}>
+     */
+    private function publicAmlScoreComponents(array $risk, mixed $score, array $propagatedSources): array
+    {
+        $components = [];
+        foreach ([
+            'direct' => ['value' => $risk['direct_exposure'] ?? null, 'tone' => 'danger'],
+            'indirect' => ['value' => $risk['indirect_exposure'] ?? null, 'tone' => 'warning'],
+        ] as $key => $cfg) {
+            if (isset($cfg['value']) && is_numeric($cfg['value']) && (float) $cfg['value'] > 0) {
+                $components[] = [
+                    'key' => $key,
+                    'label' => __('aml.publicaml.comp_'.$key),
+                    'value' => (float) $cfg['value'],
+                    'tone' => $cfg['tone'],
+                ];
+            }
+        }
+
+        $topSource = null;
+        foreach ($propagatedSources as $src) {
+            if (! is_array($src) || ! isset($src['score']) || ! is_numeric($src['score'])) {
+                continue;
+            }
+            if ($topSource === null || (float) $src['score'] > (float) $topSource['score']) {
+                $topSource = $src;
+            }
+        }
+        if ($topSource !== null && (float) $topSource['score'] > 0) {
+            $components[] = [
+                'key' => 'top_source',
+                'label' => __('aml.publicaml.comp_top_source', [
+                    'category' => (string) ($topSource['category'] ?? '—'),
+                ]),
+                'value' => (float) $topSource['score'],
+                'tone' => 'warning',
+            ];
+        }
+
+        if ($components !== [] && is_numeric($score)) {
+            $components[] = [
+                'key' => 'score',
+                'label' => __('aml.publicaml.comp_score'),
+                'value' => (float) $score,
+                'tone' => 'info',
+            ];
+        }
+
+        return $components;
+    }
+
+    /**
+     * Activity window as unix timestamps for the timeline bar.
+     *
+     * @param  array<string, mixed>|null  $activity
+     * @return array{start: ?int, end: ?int, checked: ?int}
+     */
+    private function publicAmlActivitySpan(?array $activity, ?int $checkedAt = null): array
+    {
+        $parse = function (mixed $value): ?int {
+            if ($value === null || $value === '') {
+                return null;
+            }
+            if (is_numeric($value) && (float) $value > 946684800) {
+                return (int) $value;
+            }
+            $ts = strtotime((string) $value);
+
+            return $ts === false ? null : $ts;
+        };
+
+        return [
+            'start' => $parse($activity['first_ts'] ?? $activity['first_block'] ?? null),
+            'end' => $parse($activity['last_ts'] ?? $activity['last_block'] ?? null),
+            'checked' => $checkedAt ?? time(),
+        ];
+    }
+
+    /**
+     * @return array{incomplete: bool, missing: list<string>, answered: int, total: int}
+     */
+    private function coverageData(Check $check): array
+    {
+        $results = $check->providerResults;
+        $answered = $results->filter(fn (CheckProviderResult $r) => in_array($r->status, [
+            CheckProviderResult::STATUS_COMPLETED,
+            CheckProviderResult::STATUS_NOT_FOUND,
+        ], true));
+        $missing = $results
+            ->filter(fn (CheckProviderResult $r) => in_array($r->status, [
+                CheckProviderResult::STATUS_FAILED,
+                CheckProviderResult::STATUS_PROCESSING,
+                CheckProviderResult::STATUS_PENDING,
+            ], true))
+            ->pluck('provider')
+            ->unique()
+            ->values()
+            ->all();
+
+        return [
+            'incomplete' => $missing !== [] || ($results->isNotEmpty() && $answered->isEmpty()),
+            'missing' => $missing,
+            'answered' => $answered->count(),
+            'total' => $results->count(),
+        ];
+    }
+
+    /**
+     * Selected PublicAML axis categories for the entity card.
+     *
+     * @param  array<string, mixed>|null  $axes
+     * @return array<string, ?string>
+     */
+    private function publicAmlEntityProfile(?array $axes): array
+    {
+        $profile = [];
+        foreach (['account_type', 'membership', 'structure', 'business', 'actor'] as $name) {
+            $axis = is_array($axes[$name] ?? null) ? $axes[$name] : null;
+            $profile[$name] = is_string($axis['category'] ?? null) ? $axis['category'] : null;
+        }
+
+        return $profile;
+    }
+
+    /**
+     * Sanctions/designation details from axes.legal_status.
+     *
+     * @param  array<string, mixed>|null  $axes
+     * @return array<string, mixed>|null
+     */
+    private function publicAmlDesignation(?array $axes): ?array
+    {
+        $legal = is_array($axes['legal_status'] ?? null) ? $axes['legal_status'] : null;
+        $designation = is_array($legal['designation'] ?? null) ? $legal['designation'] : null;
+        if ($designation === null) {
+            return null;
+        }
+
+        return [
+            'authority' => $designation['authority'] ?? null,
+            'entity_name' => $designation['entity_name'] ?? null,
+            'list' => $designation['list'] ?? null,
+            'jurisdiction' => $designation['jurisdiction'] ?? null,
+            'reference_url' => $designation['reference_url'] ?? null,
+        ];
+    }
+
+    private function formatBlockRef(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_numeric($value) && (float) $value > 946684800) {
+            try {
+                return Carbon::createFromTimestamp((int) $value)
+                    ->setTimezone(MskTime::ZONE)
+                    ->format('d.m.Y H:i');
+            } catch (\Throwable) {
+                return (string) $value;
+            }
+        }
+        try {
+            $formatted = MskTime::format((string) $value);
+        } catch (\Throwable) {
+            $formatted = null;
+        }
+
+        return $formatted ?? (string) $value;
+    }
+
+    /**
+     * Exposure waterfall rows for charts (direct -> indirect -> score).
+     *
+     * @param  array<string, mixed>  $risk
+     * @return list<array{key: string, value: float, pct: int, tone: string}>
+     */
+    private function publicAmlExposureBars(array $risk, mixed $score): array
+    {
+        $rows = [
+            ['key' => 'direct', 'value' => (float) ($risk['direct_exposure'] ?? 0), 'tone' => 'danger'],
+            ['key' => 'indirect', 'value' => (float) ($risk['indirect_exposure'] ?? 0), 'tone' => 'warning'],
+        ];
+        if (is_numeric($score)) {
+            $rows[] = ['key' => 'score', 'value' => (float) $score, 'tone' => 'info'];
+        }
+        $max = max(1.0, ...array_map(fn ($r) => $r['value'], $rows));
+        foreach ($rows as &$row) {
+            $row['pct'] = (int) round(100 * $row['value'] / $max);
+            $row['scale_max'] = $max;
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /**
+     * Propagated sources rendered as risk chains
+     * (source -> via -> checked address).
+     *
+     * @param  list<array<string, mixed>>  $sources
+     * @return list<array{category: ?string, source: ?string, score: ?float, severity: ?int, value_usd: ?float, hops: ?int, direction: ?string, nodes: list<array{kind: string, label: ?string, address: ?string, display: string}>}>
+     */
+    private function publicAmlPropagationChains(array $sources): array
+    {
+        $chains = [];
+        foreach (array_slice($sources, 0, 10) as $src) {
+            if (! is_array($src)) {
+                continue;
+            }
+            $nodes = array_values(array_filter([
+                $this->chainNode($src['src_label'] ?? null, $src['src'] ?? null, 'source'),
+                $this->chainNode($src['via_label'] ?? null, $src['via'] ?? null, 'via'),
+            ]));
+            if ($nodes === []) {
+                continue;
+            }
+            $chains[] = [
+                'category' => $src['category'] ?? null,
+                'source' => isset($src['source']) && is_string($src['source']) ? $src['source'] : null,
+                'score' => isset($src['score']) && is_numeric($src['score']) ? (float) $src['score'] : null,
+                'severity' => isset($src['severity']) && is_numeric($src['severity']) ? (int) $src['severity'] : null,
+                'value_usd' => isset($src['value_usd']) && is_numeric($src['value_usd']) ? (float) $src['value_usd'] : null,
+                'hops' => isset($src['hops']) && is_numeric($src['hops']) ? (int) $src['hops'] : null,
+                'direction' => $src['direction'] ?? null,
+                'nodes' => $nodes,
+            ];
+        }
+
+        return $chains;
+    }
+
+    /**
+     * @return array{kind: string, label: ?string, address: ?string, display: string}|null
+     */
+    private function chainNode(mixed $label, mixed $address, string $kind): ?array
+    {
+        $label = is_string($label) && trim($label) !== '' ? trim($label) : null;
+        $address = is_string($address) && trim($address) !== '' ? trim($address) : null;
+        if ($label === null && $address === null) {
+            return null;
+        }
+
+        return [
+            'kind' => $kind,
+            'label' => $label,
+            'address' => $address,
+            'display' => $label ?? \Illuminate\Support\Str::limit((string) $address, 12, '…'),
+        ];
+    }
+
+    /**
+     * Flag graph nodes that match sanctioned PublicAML counterparties.
+     *
+     * @param  array<string, mixed>  $graph
+     * @param  array<string, mixed>|null  $publicAml
+     * @return array<string, mixed>
+     */
+    private function annotateGraphSanctions(array $graph, ?array $publicAml): array
+    {
+        $sanctioned = [];
+        foreach (($publicAml['counterparties'] ?? []) as $cp) {
+            if (is_array($cp) && ! empty($cp['sanctioned']) && ! empty($cp['address'])) {
+                $sanctioned[strtolower((string) $cp['address'])] = true;
+            }
+        }
+        if ($sanctioned === []) {
+            return $graph;
+        }
+
+        foreach ($graph['nodes'] ?? [] as &$node) {
+            if (! is_array($node)) {
+                continue;
+            }
+            if (isset($sanctioned[strtolower((string) ($node['id'] ?? ''))])) {
+                $flags = is_array($node['flags'] ?? null) ? $node['flags'] : [];
+                if (! in_array('sanctioned', $flags, true)) {
+                    $flags[] = 'sanctioned';
+                    $node['flags'] = $flags;
+                }
+            }
+        }
+        unset($node);
+
+        return $graph;
+    }
+
+    /**
+     * Default graph view: every peer except dust-only wallets (nodes whose
+     * incident edges are all dust). Risky peers (sanctioned/spam) and mixed
+     * wallets stay visible. Falls back to the full graph when almost
+     * everything is dust.
+     *
+     * @param  array<string, mixed>  $graph
+     * @return array{0: array<string, mixed>, 1: int, 2: int, 3: int}
+     */
+    private function defaultWalletGraph(array $graph): array
+    {
+        $nodes = is_array($graph['nodes'] ?? null) ? $graph['nodes'] : [];
+        $edges = is_array($graph['edges'] ?? null) ? $graph['edges'] : [];
+
+        $subjectId = null;
+        $peerIds = [];
+        foreach ($nodes as $node) {
+            if (! is_array($node) || empty($node['id'])) {
+                continue;
+            }
+            $id = (string) $node['id'];
+            if ((int) ($node['hop'] ?? 1) === 0 || ($node['kind'] ?? '') === 'subject') {
+                $subjectId = $id;
+            } else {
+                $peerIds[$id] = true;
+            }
+        }
+
+        $dusty = [];
+        $clean = [];
+        foreach ($edges as $edge) {
+            if (! is_array($edge)) {
+                continue;
+            }
+            $isDust = (string) ($edge['hygiene'] ?? '') === 'dust' || ! empty($edge['any_dust']);
+            foreach (['from', 'to'] as $side) {
+                $id = (string) ($edge[$side] ?? '');
+                if ($id === '' || $id === $subjectId || ! isset($peerIds[$id])) {
+                    continue;
+                }
+                if ($isDust) {
+                    $dusty[$id] = true;
+                } else {
+                    $clean[$id] = true;
+                }
+            }
+        }
+
+        $dustOnly = [];
+        $kept = [];
+        foreach ($nodes as $node) {
+            if (! is_array($node) || empty($node['id'])) {
+                continue;
+            }
+            $id = (string) $node['id'];
+            if ($id === $subjectId) {
+                $kept[$id] = true;
+                continue;
+            }
+            $flags = is_array($node['flags'] ?? null) ? $node['flags'] : [];
+            $isRisk = array_intersect($flags, ['sanctioned', 'spam']) !== [];
+            $onlyDustEdges = isset($dusty[$id]) && ! isset($clean[$id]);
+            if (! $isRisk && $onlyDustEdges) {
+                $dustOnly[$id] = true;
+            } else {
+                $kept[$id] = true;
+            }
+        }
+
+        $peerTotal = count($peerIds);
+        $dustCount = count($dustOnly);
+        $keepIds = array_keys($kept);
+
+        // Fallback: if hiding dust leaves a near-empty ring, show everything.
+        if ($peerTotal - $dustCount < 3 && $dustCount > 0) {
+            $keepIds = array_keys($peerIds);
+            if ($subjectId !== null) {
+                $keepIds[] = $subjectId;
+            }
+            $dustCount = 0;
+        }
+
+        $default = $this->graphChart->filter($graph, $keepIds);
+
+        return [$default, count($keepIds), $dustCount, $peerTotal + ($subjectId !== null ? 1 : 0)];
+    }
+
+    /**
+     * Total counterparty count from API meta or the mapped list.
+     *
+     * @param  array<string, mixed>|null  $meta
+     * @param  list<array<string, mixed>>  $counterparties
+     */
+    private function counterpartiesTotal(?array $meta, array $counterparties): ?int
+    {
+        foreach (['total', 'count', 'total_count', 'in_window'] as $key) {
+            if (is_array($meta) && isset($meta[$key]) && is_numeric($meta[$key])) {
+                return (int) $meta[$key];
+            }
+        }
+
+        return $counterparties === [] ? null : count($counterparties);
+    }
+
+    /**
+     * Top counterparties by USD volume for bar rendering.
+     *
+     * @param  list<array<string, mixed>>  $counterparties
+     * @return list<array{label: string, value: float, pct: int, sanctioned: bool}>
+     */
+    private function publicAmlCounterpartyBars(array $counterparties): array
+    {
+        $bars = [];
+        foreach ($counterparties as $cp) {
+            if (! is_array($cp)) {
+                continue;
+            }
+            $value = max(
+                is_numeric($cp['sent_usd'] ?? null) ? (float) $cp['sent_usd'] : 0.0,
+                is_numeric($cp['received_usd'] ?? null) ? (float) $cp['received_usd'] : 0.0,
+            );
+            if ($value <= 0) {
+                continue;
+            }
+            $bars[] = [
+                'label' => (string) ($cp['label'] ?? $cp['brand'] ?? $cp['address'] ?? '—'),
+                'value' => $value,
+                'sanctioned' => (bool) ($cp['sanctioned'] ?? false),
+            ];
+        }
+        usort($bars, fn ($a, $b) => $b['value'] <=> $a['value']);
+        $bars = array_slice($bars, 0, 5);
+        $max = max(1.0, ...array_map(fn ($b) => $b['value'], $bars ?: [['value' => 0]]));
+        foreach ($bars as &$bar) {
+            $bar['pct'] = (int) round(100 * $bar['value'] / $max);
+        }
+        unset($bar);
+
+        return $bars;
+    }
+
+    /**
+     * Source-of-funds donut slices from top_sources percentages.
+     *
+     * @param  array<string, mixed>|null  $sof
+     * @return list<array{label: string, pct: int, sanctioned: bool}>
+     */
+    private function publicAmlSofSlices(?array $sof): array
+    {
+        $sources = is_array($sof['top_sources'] ?? null) ? $sof['top_sources'] : [];
+        $palette = ['#38bdf8', '#a78bfa', '#f59e0b', '#34d399', '#f472b6', '#94a3b8'];
+        $slices = [];
+        $total = 0;
+        $i = 0;
+        foreach ($sources as $src) {
+            if (! is_array($src) || ! isset($src['percentage']) || ! is_numeric($src['percentage'])) {
+                continue;
+            }
+            $pct = max(0, (float) $src['percentage']);
+            $total += $pct;
+            $sanctioned = (bool) ($src['sanctioned'] ?? false);
+            $slices[] = [
+                'label' => (string) ($src['label'] ?? $src['category'] ?? '—'),
+                'pct_raw' => $pct,
+                'sanctioned' => $sanctioned,
+                'color' => $sanctioned ? '#f43f5e' : $palette[$i % count($palette)],
+            ];
+            $i++;
+        }
+        if ($total <= 0) {
+            return [];
+        }
+        $assigned = 0;
+        $last = count($slices) - 1;
+        foreach ($slices as $i => &$slice) {
+            $slice['pct'] = $i === $last
+                ? max(0, 100 - $assigned)
+                : (int) round(100 * $slice['pct_raw'] / $total);
+            if ($i !== $last) {
+                $assigned += $slice['pct'];
+            }
+            unset($slice['pct_raw']);
+        }
+        unset($slice);
+
+        return $slices;
+    }
+
+    /**
+     * PublicAML axes mapped to 0-100 severity weights for the radar.
+     *
+     * @param  array<string, mixed>|null  $axes
+     * @return list<array{key: string, value: int}>
+     */
+    private function publicAmlRadarAxes(?array $axes): array
+    {
+        $weights = config('publicaml.axis_weights', []);
+        $weights = is_array($weights) ? $weights : [];
+        $order = ['legal_status', 'asset_control', 'business', 'actor', 'membership', 'structure', 'account_type'];
+        $radar = [];
+        foreach ($order as $name) {
+            $axis = is_array($axes[$name] ?? null) ? $axes[$name] : null;
+            $category = is_string($axis['category'] ?? null) ? strtolower((string) $axis['category']) : null;
+            $value = 0;
+            if ($category !== null && $category !== '') {
+                $map = is_array($weights[$name] ?? null) ? $weights[$name] : [];
+                $value = (int) ($map[$category] ?? 50);
+            }
+            $radar[] = ['key' => 'pa_'.$name, 'value' => $value];
+        }
+
+        return $radar;
+    }
+
+    private function publicAmlTone(string $status, ?string $level): string
+    {
+        return match (true) {
+            $status === CheckProviderResult::STATUS_FAILED => 'danger',
+            $status !== CheckProviderResult::STATUS_COMPLETED => 'neutral',
+            $level === 'CRITICAL' => 'danger',
+            $level === 'HIGH' => 'warning',
+            $level === 'MEDIUM' => 'warning',
+            default => 'success',
+        };
+    }
+
+    private function publicAmlLevelTone(?string $level): string
+    {
+        return match (strtoupper((string) $level)) {
+            'LOW' => 'low',
+            'MEDIUM' => 'medium',
+            'HIGH' => 'high',
+            'CRITICAL' => 'critical',
+            default => 'none',
+        };
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function providersSummary(Check $check): array
+    {
+        return $check->providerResults()
+            ->orderBy('provider')
+            ->get()
+            ->map(fn (CheckProviderResult $r) => [
+                'provider' => $r->provider,
+                'status' => $r->status,
+                'verdict' => $r->verdict,
+                'risk_score' => $r->risk_score,
+                'risk_level' => $r->risk_level,
+                'checked_at' => $r->checked_at ? MskTime::format($r->checked_at) : null,
+                'error' => $r->error,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -421,6 +1395,54 @@ class CheckReportPresenter
                 'from' => count($prevInflows),
                 'to' => count($inflowRows),
             ],
+            'publicaml' => $this->publicAmlDelta($previous, $current),
+        ];
+    }
+
+    /**
+     * PublicAML-specific delta between the previous and current check:
+     * provider score/level movement and newly appeared risk-source
+     * categories.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function publicAmlDelta(Check $previous, Check $current): ?array
+    {
+        $prev = $previous->providerResult(CheckProviderResult::PROVIDER_PUBLICAML);
+        $curr = $current->providerResult(CheckProviderResult::PROVIDER_PUBLICAML);
+        if (! $prev && ! $curr) {
+            return null;
+        }
+
+        $prevPayload = is_array($prev?->payload) ? $prev->payload : [];
+        $currPayload = is_array($curr?->payload) ? $curr->payload : [];
+        $prevLevel = $prevPayload['risk']['level'] ?? $prev?->risk_level;
+        $currLevel = $currPayload['risk']['level'] ?? $curr?->risk_level;
+
+        $categories = function (array $payload): array {
+            $sources = $payload['risk']['propagated_sources'] ?? [];
+            return collect(is_array($sources) ? $sources : [])
+                ->pluck('category')
+                ->filter()
+                ->map(fn ($c) => (string) $c)
+                ->unique()
+                ->values()
+                ->all();
+        };
+
+        return [
+            'score' => [
+                'from' => $prev?->risk_score,
+                'to' => $curr?->risk_score,
+            ],
+            'level' => [
+                'from' => is_string($prevLevel) ? $prevLevel : null,
+                'to' => is_string($currLevel) ? $currLevel : null,
+            ],
+            'sources_added' => array_values(array_diff(
+                $categories($currPayload),
+                $categories($prevPayload),
+            )),
         ];
     }
 
@@ -712,7 +1734,9 @@ class CheckReportPresenter
     private function sourcesLabel(Check $check): string
     {
         return match ($check->type) {
-            CheckType::Address, CheckType::Scan => 'GoPlus · TronGrid',
+            CheckType::Address, CheckType::Scan => $check->providerResult(CheckProviderResult::PROVIDER_PUBLICAML)
+                ? 'PublicAML · GoPlus · TronGrid'
+                : 'GoPlus · TronGrid',
             CheckType::Token => 'GoPlus · Tronscan',
             default => 'GoPlus',
         };
@@ -974,6 +1998,117 @@ class CheckReportPresenter
         $parts[] = __('aml.disclaimer');
 
         return $parts;
+    }
+
+    /**
+     * Final summary of the wallet screening shown at the end of the report.
+     *
+     * @param  array<string, mixed>  $onchain
+     * @param  array<string, mixed>|null  $usdSummary
+     * @param  array<string, mixed>|null  $publicAml
+     * @param  list<array<string, mixed>>  $graphPeers
+     * @return list<array{label: string, value: string, tone: string}>
+     */
+    private function walletOutcome(
+        Check $check,
+        bool $hasOnchain,
+        array $onchain,
+        ?array $usdSummary,
+        ?RiskGrade $riskGrade,
+        ?array $publicAml,
+        array $graphPeers,
+        int $graphNodeTotal,
+        int $graphDefaultCount,
+        int $graphDustCount,
+    ): array {
+        if (! $check->type->isWallet() || ! $check->isCompleted()) {
+            return [];
+        }
+
+        $verdict = $check->verdict;
+        $rows = [[
+            'label' => __('aml.outcome_verdict'),
+            'value' => ($verdict?->label() ?? '—')
+                .' · '.__('aml.score').': '.(string) $check->risk_score
+                .($riskGrade ? ' · '.$riskGrade->label() : ''),
+            'tone' => match ($verdict) {
+                CheckVerdict::Block => 'danger',
+                CheckVerdict::Review, CheckVerdict::Manual => 'warning',
+                CheckVerdict::Clear => 'success',
+                default => 'info',
+            },
+        ]];
+
+        if (is_array($usdSummary)) {
+            $rows[] = [
+                'label' => __('aml.outcome_balance'),
+                'value' => $usdSummary['formatted'].' · '.__('aml.usd_source_'.$usdSummary['source']),
+                'tone' => 'info',
+            ];
+        }
+
+        if ($hasOnchain) {
+            $controlType = (string) ($onchain['control']['type'] ?? '');
+            $rows[] = [
+                'label' => __('aml.outcome_onchain'),
+                'value' => __('aml.outcome_onchain_value', [
+                    'in' => count(is_array($onchain['inflows'] ?? null) ? $onchain['inflows'] : []),
+                    'out' => count(is_array($onchain['outflows'] ?? null) ? $onchain['outflows'] : []),
+                    'control' => $controlType === 'multisig' ? __('aml.multisig') : __('aml.single_key'),
+                ]),
+                'tone' => 'info',
+            ];
+        }
+
+        if ($graphPeers !== []) {
+            $riskPeers = count(array_filter(
+                $graphPeers,
+                fn (array $peer): bool => array_intersect((array) ($peer['status'] ?? []), ['spam', 'sanctioned']) !== []
+            ));
+            $rows[] = [
+                'label' => __('aml.outcome_graph'),
+                'value' => __('aml.outcome_graph_value', [
+                    'total' => $graphNodeTotal,
+                    'shown' => $graphDefaultCount,
+                    'dust' => $graphDustCount,
+                    'risk' => $riskPeers,
+                ]),
+                'tone' => $riskPeers > 0 ? 'warning' : 'info',
+            ];
+        }
+
+        if (is_array($publicAml) && ($publicAml['status'] ?? '') === 'completed') {
+            $level = is_string($publicAml['level'] ?? null) && $publicAml['level'] !== ''
+                ? __('aml.publicaml.level_'.strtolower((string) $publicAml['level']))
+                : '—';
+            $chains = is_array($publicAml['propagation_chains'] ?? null) ? count($publicAml['propagation_chains']) : 0;
+            $sanctioned = count(array_filter(
+                is_array($publicAml['counterparties'] ?? null) ? $publicAml['counterparties'] : [],
+                fn ($cp): bool => is_array($cp) && ! empty($cp['sanctioned'])
+            ));
+            $directSanction = ! empty($publicAml['sanction_direct']);
+            $rows[] = [
+                'label' => 'PublicAML',
+                'value' => __('aml.outcome_publicaml_value', [
+                    'level' => $level,
+                    'score' => $publicAml['score'] !== null ? (string) $publicAml['score'] : '—',
+                    'direct' => $directSanction ? __('aml.yes') : __('aml.no'),
+                    'chains' => $chains,
+                    'sanctioned' => $sanctioned,
+                ]),
+                'tone' => $directSanction || ($chains > 0 && $sanctioned > 0) ? 'warning' : 'info',
+            ];
+            $action = $publicAml['recommended_action'] ?? null;
+            if (is_string($action) && $action !== '') {
+                $rows[] = [
+                    'label' => __('aml.outcome_action'),
+                    'value' => __('aml.publicaml.action_'.$action),
+                    'tone' => $action === 'block' ? 'danger' : ($action === 'manual_review' ? 'warning' : 'success'),
+                ];
+            }
+        }
+
+        return $rows;
     }
 
     private function goplusVerdict(Check $check): CheckVerdict

@@ -43,7 +43,7 @@
                         @csrf
                         <div>
                             <x-input-label for="address" :value="__('aml.address')" />
-                            <x-text-input id="address" name="address" class="mt-1 block w-full font-mono" :value="old('address')" :placeholder="__('aml.address_placeholder')" required autofocus autocomplete="off" spellcheck="false" />
+                            <x-text-input id="address" name="address" class="mt-1 block w-full font-mono" :value="old('address', request('address'))" :placeholder="__('aml.address_placeholder')" required autofocus autocomplete="off" spellcheck="false" />
                             <x-input-error class="mt-2" :messages="$errors->get('address')" />
                         </div>
                         <div>
@@ -60,10 +60,13 @@
                         </div>
                         @include('checks.partials.case-select')
                         <div>
-                            <x-input-label :value="__('aml.chain')" />
-                            <input type="hidden" name="chain_id" value="tron">
-                            <p class="mt-1 text-sm text-mist">Tron</p>
-                            <p class="mt-1 text-xs text-muted">{{ __('aml.chain_tron_only') }}</p>
+                            <x-input-label for="chain_id" :value="__('aml.chain')" />
+                            <select id="chain_id" name="chain_id" class="ui-select mt-1 block w-full">
+                                @foreach (config('goplus.chains') as $chainKey => $chainLabel)
+                                    <option value="{{ $chainKey }}" @selected(old('chain_id', request('chain_id', 'tron')) === $chainKey)>{{ $chainLabel }}</option>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-muted">{{ __('aml.chain_hint') }}</p>
                         </div>
                         <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
                     </form>
@@ -77,10 +80,12 @@
                         </div>
                         @include('checks.partials.case-select')
                         <div>
-                            <x-input-label :value="__('aml.chain')" />
-                            <input type="hidden" name="chain_id" value="tron">
-                            <p class="mt-1 text-sm text-mist">Tron</p>
-                            <p class="mt-1 text-xs text-muted">{{ __('aml.chain_tron_only') }}</p>
+                            <x-input-label for="token_chain_id" :value="__('aml.chain')" />
+                            <select id="token_chain_id" name="chain_id" class="ui-select mt-1 block w-full">
+                                @foreach (array_diff(array_keys(config('goplus.chains')), (array) config('goplus.unsupported_chains', [])) as $chainKey)
+                                    <option value="{{ $chainKey }}" @selected(old('chain_id', request('chain_id', 'tron')) === $chainKey)>{{ config('goplus.chains.'.$chainKey) }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
                     </form>

@@ -272,7 +272,7 @@
         <p class="muted">{{ __('aml.radar_hint') }}</p>
         <table class="chart">
             @foreach ($hotRadarAxes as $axis)
-                @php($pct = max(0, min(100, (int) $axis['value'])))
+                @php $pct = max(0, min(100, (int) $axis['value'])); @endphp
                 <tr>
                     <td style="width: 28%;">{{ __('aml.radar.'.$axis['key']) }}</td>
                     <td>
@@ -322,6 +322,333 @@
     @if (! empty($scoreBreakdown) && empty($compact))
         <h3>{{ __('aml.score_title') }}</h3>
         <p class="muted">{{ $scoreBreakdown['formula'] }}</p>
+    @endif
+
+    @if (! empty($providersSummary))
+        <h2>{{ __('aml.publicaml.providers_title') }}</h2>
+        <table class="sheet">
+            <thead>
+                <tr>
+                    <th>{{ __('aml.publicaml.provider') }}</th>
+                    <th>{{ __('aml.publicaml.provider_status') }}</th>
+                    <th>{{ __('aml.publicaml.provider_score') }}</th>
+                    <th>{{ __('aml.publicaml.provider_level') }}</th>
+                    <th>{{ __('aml.publicaml.provider_checked') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($providersSummary as $i => $prov)
+                    <tr class="{{ $i % 2 === 1 ? 'row-stripe' : '' }}">
+                        <td>{{ ucfirst($prov['provider']) }}</td>
+                        <td>{{ $prov['status'] }}</td>
+                        <td class="num">{{ $prov['risk_score'] ?? '—' }}</td>
+                        <td>{{ $prov['risk_level'] ?? '—' }}</td>
+                        <td class="mono">{{ $prov['checked_at'] ?? '—' }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @endif
+
+    @if (! empty($publicAml))
+        @php
+            $pa = $publicAml;
+            $paSources = $pa['propagated_sources'] ?? [];
+            $paCounterparties = $pa['counterparties'] ?? [];
+            $paSof = $pa['source_of_funds'] ?? null;
+            $paAxes = $pa['axes'] ?? null;
+        @endphp
+        <h2>{{ __('aml.publicaml.title') }}</h2>
+        <p class="muted">{{ __('aml.publicaml.primary_hint') }}</p>
+        @if (! empty($pa['summary']))
+            <div style="margin: 6px 0 10px; padding: 8px 10px; border-left: 3px solid #38bdf8; background: #f8fafc;">
+                <div style="font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b;">{{ __('aml.publicaml.summary_title') }}</div>
+                @foreach ($pa['summary'] as $sentence)
+                    <p style="margin: 3px 0 0; font-size: 11px;">{{ $sentence }}</p>
+                @endforeach
+            </div>
+        @endif
+        @php
+            $paCovChips = [];
+            if (($pa['coverage']['scored'] ?? null) !== null) {
+                $paCovChips[] = __('aml.publicaml.cov_scored_'.($pa['coverage']['scored'] ? 'yes' : 'no'));
+            }
+            if (($pa['coverage']['sof_complete'] ?? null) !== null) {
+                $paCovChips[] = __('aml.publicaml.cov_sof_'.($pa['coverage']['sof_complete'] ? 'full' : 'partial'));
+            }
+            if (($pa['coverage']['counterparties_returned'] ?? null) !== null) {
+                $paCovChips[] = __('aml.publicaml.cov_counterparties', [
+                    'returned' => $pa['coverage']['counterparties_returned'],
+                    'total' => $pa['coverage']['counterparties_total'] ?? $pa['coverage']['counterparties_returned'],
+                ]);
+            }
+        @endphp
+        @if ($paCovChips !== [])
+            <p class="muted" style="font-size: 9px;">{{ implode(' · ', $paCovChips) }}</p>
+        @endif
+        @if (! empty($coverage['incomplete']))
+            <p class="muted">{{ __('aml.publicaml.coverage_incomplete') }}@if (! empty($coverage['missing'])) ({{ implode(', ', $coverage['missing']) }})@endif</p>
+        @endif
+        <table class="sheet">
+            <tbody>
+                <tr>
+                    <td style="width: 28%">{{ __('aml.publicaml.provider_status') }}</td>
+                    <td>{{ $pa['status_label'] }}@if ($pa['level']) · {{ $pa['level'] }} ({{ __('aml.publicaml.level_scale_note') }}) @endif @if ($pa['score'] !== null) · {{ __('aml.publicaml.score') }}: {{ $pa['score'] }} @endif</td>
+                </tr>
+                <tr class="row-stripe">
+                    <td>{{ __('aml.publicaml.checked_at') }}</td>
+                    <td>{{ $pa['checked_at'] ?? '—' }}</td>
+                </tr>
+                @if (($pa['activity_first'] ?? null) || ($pa['activity_last'] ?? null))
+                    <tr>
+                        <td>{{ __('aml.publicaml.activity') }}</td>
+                        <td>{{ $pa['activity_first'] ?? '—' }} → {{ $pa['activity_last'] ?? '—' }}</td>
+                    </tr>
+                @endif
+                @if (($pa['risk_contact_card'] ?? null) || ($pa['risk_contact'] ?? null && ! is_array($pa['risk_contact'])))
+                    <tr class="row-stripe">
+                        <td>{{ __('aml.publicaml.risk_contact') }}</td>
+                        <td>
+                            @if ($pa['risk_contact_card'] ?? null)
+                                @php $paRc = $pa['risk_contact_card']; @endphp
+                                {{ $paRc['category'] ?? '—' }}
+                                @if ($paRc['direction']) · {{ $paRc['direction'] }} @endif
+                                @if ($paRc['hops'] !== null) · {{ __('aml.publicaml.rc_hops', ['hops' => $paRc['hops']]) }} @endif
+                                @if ($paRc['counterparty']) · {{ \Illuminate\Support\Str::limit($paRc['counterparty'], 14, '') }}{{ $paRc['counterparty_label'] ? ' ('.$paRc['counterparty_label'].')' : '' }} @endif
+                                @if ($paRc['first_counterparty'] && $paRc['first_counterparty'] !== $paRc['counterparty']) · {{ __('aml.publicaml.rc_first') }}: {{ \Illuminate\Support\Str::limit($paRc['first_counterparty'], 14, '') }}@if ($paRc['first_hops'] !== null) ({{ $paRc['first_hops'] }} {{ __('aml.publicaml.hops_unit') }})@endif @endif
+                                @if ($paRc['first_at'] || $paRc['last_at']) · {{ $paRc['first_at'] ?? '—' }} → {{ $paRc['last_at'] ?? '—' }} @endif
+                                @if ($paRc['neighbours'] !== null) · {{ __('aml.publicaml.rc_neighbours', ['count' => $paRc['neighbours']]) }} @endif
+                            @else
+                                {{ $pa['risk_contact'] }}
+                            @endif
+                        </td>
+                    </tr>
+                @endif
+                @if ($pa['recommended_action'] ?? null)
+                    <tr>
+                        <td>{{ __('aml.publicaml.recommended_action') }}</td>
+                        <td>{{ __('aml.publicaml.action_'.$pa['recommended_action']) }}</td>
+                    </tr>
+                @endif
+                @if ($pa['score'] !== null)
+                    <tr class="row-stripe">
+                        <td>{{ __('aml.publicaml.score_scale') }}</td>
+                        <td class="muted">{{ __('aml.publicaml.score_scale_note') }}</td>
+                    </tr>
+                @endif
+                @if ($pa['label'])
+                    <tr>
+                        <td>{{ __('aml.publicaml.entity_label') }}</td>
+                        <td>{{ $pa['label'] }}@if ($pa['sanction_direct']) — {{ __('aml.publicaml.sanction_direct') }}@endif</td>
+                    </tr>
+                @endif
+                @if ($pa['direct_exposure'] !== null || $pa['indirect_exposure'] !== null || ($pa['exposure_bars'] ?? []) !== [])
+                    <tr class="row-stripe">
+                        <td>{{ __('aml.publicaml.exposure') }}</td>
+                        <td>
+                            {{ __('aml.publicaml.direct_exposure') }}: {{ $pa['direct_exposure'] ?? '—' }}
+                            · {{ __('aml.publicaml.indirect_exposure') }}: {{ $pa['indirect_exposure'] ?? '—' }}
+                            @if ($pa['exposure_direction']) ({{ $pa['exposure_direction'] }}) @endif
+                        </td>
+                    </tr>
+                @endif
+                @if (($pa['exposure_bars'] ?? []) !== [])
+                    @foreach ($pa['exposure_bars'] as $bar)
+                        <tr class="{{ $loop->even ? 'row-stripe' : '' }}">
+                            <td>{{ __('aml.publicaml.exposure_'.$bar['key']) }}</td>
+                            <td>
+                                <table class="chart" cellpadding="0" cellspacing="0"><tr>
+                                    <td style="width: 70%"><x-pdf-hbar :pct="$bar['pct']" :tone="$bar['tone']" /></td>
+                                    <td class="chart-val" style="width: 30%">{{ $bar['value'] }}</td>
+                                </tr></table>
+                            </td>
+                        </tr>
+                    @endforeach
+                    <tr>
+                        <td colspan="2" class="muted" style="font-size: 9px;">
+                            {{ __('aml.publicaml.exposure_direct_desc') }} {{ __('aml.publicaml.exposure_indirect_desc') }}
+                            @php $paDirPdf = (string) ($pa['exposure_direction'] ?? ''); @endphp
+                            @if ($paDirPdf !== '' && __('aml.publicaml.direction_'.$paDirPdf.'_desc') !== 'aml.publicaml.direction_'.$paDirPdf.'_desc')
+                                {{ __('aml.publicaml.direction_'.$paDirPdf.'_desc') }}
+                            @endif
+                        </td>
+                    </tr>
+                @endif
+                @if (($pa['score_components'] ?? []) !== [])
+                    <tr>
+                        <td>{{ __('aml.publicaml.components_title') }}</td>
+                        <td>
+                            @foreach ($pa['score_components'] as $comp)
+                                <span style="display: inline-block; margin: 0 6px 2px 0; padding: 1px 6px; border-radius: 3px; background: #f1f5f9; font-size: 10px;">
+                                    {{ $comp['label'] }}: <b>{{ $comp['value'] }}</b>
+                                </span>
+                            @endforeach
+                        </td>
+                    </tr>
+                @endif
+                @if ($pa['designation'] ?? null)
+                    <tr>
+                        <td>{{ __('aml.publicaml.designation_title') }}</td>
+                        <td>
+                            {{ $pa['designation']['entity_name'] ?? '—' }}
+                            @if ($pa['designation']['list'] ?? null) · {{ $pa['designation']['list'] }}@endif
+                            @if ($pa['designation']['authority'] ?? null) · {{ $pa['designation']['authority'] }}@endif
+                            @if ($pa['designation']['reference_url'] ?? null)
+                                · <a href="{{ $pa['designation']['reference_url'] }}">{{ __('aml.publicaml.designation_ref') }}</a>
+                            @endif
+                        </td>
+                    </tr>
+                @endif
+            </tbody>
+        </table>
+
+        @if (in_array($pa['status'], ['failed', 'unsupported', 'not_found'], true))
+            <p class="muted">{{ __('aml.publicaml.incomplete_note') }}@if ($pa['error']) {{ $pa['error'] }}@endif</p>
+            @if ($pa['status'] === 'not_found')
+                <p class="muted">{{ __('aml.publicaml.not_found_note') }}</p>
+            @endif
+        @endif
+
+        @if ($paAxes)
+            <h3>{{ __('aml.publicaml.axes_title') }}</h3>
+            <table>
+                <tbody>
+                    @foreach ($paAxes as $axisName => $axis)
+                        @if (! is_array($axis) || empty($axis['category']))
+                            @continue
+                        @endif
+                        <tr>
+                            <td style="width: 28%">{{ __('aml.publicaml.axis_'.$axisName) !== 'aml.publicaml.axis_'.$axisName ? __('aml.publicaml.axis_'.$axisName) : $axisName }}</td>
+                            <td>{{ $axis['category'] }}@if (! empty($axis['source'])) · {{ $axis['source'] }}@endif</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+
+        @if (($pa['radar_axes'] ?? []) !== [] && collect($pa['radar_axes'])->contains(fn ($a) => ($a['value'] ?? 0) > 0))
+            <h3>{{ __('aml.publicaml.radar_title') }}</h3>
+            <table class="chart" cellpadding="0" cellspacing="0">
+                @foreach ($pa['radar_axes'] as $axis)
+                    <tr>
+                        <td style="width: 30%">{{ __('aml.radar.'.$axis['key']) }}</td>
+                        <td style="width: 55%"><x-pdf-hbar :pct="$axis['value']" :tone="$axis['value'] > 50 ? 'danger' : ($axis['value'] > 0 ? 'warning' : 'success')" /></td>
+                        <td class="chart-val" style="width: 15%">{{ $axis['value'] }}</td>
+                    </tr>
+                @endforeach
+            </table>
+        @endif
+
+        @if ($paSources !== [])
+            <h3>{{ __('aml.publicaml.propagated_sources') }}</h3>
+            <table class="sheet">
+                <thead>
+                    <tr>
+                        <th>{{ __('aml.publicaml.col_category') }}</th>
+                        <th>{{ __('aml.publicaml.col_source') }}</th>
+                        <th>{{ __('aml.publicaml.col_label') }}</th>
+                        <th>{{ __('aml.publicaml.col_hops') }}</th>
+                        <th>{{ __('aml.publicaml.col_score') }}</th>
+                        <th>{{ __('aml.publicaml.col_value_usd') }}</th>
+                        <th>{{ __('aml.publicaml.col_direction') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (array_slice($paSources, 0, 10) as $src)
+                        <tr>
+                            <td>{{ $src['category'] ?? '—' }}</td>
+                            <td class="mono">{{ $src['source'] ?? '—' }}</td>
+                            <td>{{ $src['src_label'] ?? $src['via_label'] ?? '—' }}</td>
+                            <td>{{ $src['hops'] ?? '—' }}</td>
+                            <td>{{ $src['score'] ?? '—' }}</td>
+                            <td>{{ isset($src['value_usd']) && is_numeric($src['value_usd']) ? '$'.number_format((float) $src['value_usd'], 0) : '—' }}</td>
+                            <td>{{ $src['direction'] ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @if (($pa['propagation_chains'] ?? []) !== [])
+                <table>
+                    <tbody>
+                        @foreach (array_slice($pa['propagation_chains'], 0, 5) as $chain)
+                            <tr>
+                                <td style="width: 28%">{{ $chain['category'] ?? '—' }}@if ($chain['hops'] !== null) · {{ $chain['hops'] }} {{ __('aml.publicaml.hops_unit') }} @endif @if (($chain['severity'] ?? 0) >= 90) · <b>sev {{ $chain['severity'] }}</b>@endif @if (($chain['value_usd'] ?? 0) > 0) · ${{ number_format($chain['value_usd'], 0) }}@endif</td>
+                                <td class="mono">{{ collect($chain['nodes'])->map(fn ($n) => is_array($n) ? ($n['label'] ?? \Illuminate\Support\Str::limit((string) ($n['address'] ?? '—'), 16, '…')) : (string) $n)->implode(' → ') }} → {{ \Illuminate\Support\Str::limit((string) ($check->subject ?? ''), 14, '') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        @endif
+
+        @if ($paCounterparties !== [])
+            <h3>{{ __('aml.publicaml.counterparties') }}@if (($pa['counterparties_total'] ?? null) !== null && $pa['counterparties_total'] > count($paCounterparties)) ({{ __('aml.publicaml.counterparties_shown', ['shown' => count($paCounterparties), 'total' => $pa['counterparties_total']]) }})@else ({{ count($paCounterparties) }})@endif @if (! empty($pa['counterparties_meta']['window_capped'])) <span class="muted" style="font-weight: normal; font-size: 9px;">· {{ __('aml.publicaml.counterparties_capped') }}</span>@endif</h3>
+            <table class="sheet">
+                <thead>
+                    <tr>
+                        <th>{{ __('aml.publicaml.col_address') }}</th>
+                        <th>{{ __('aml.publicaml.col_label') }}</th>
+                        <th>{{ __('aml.publicaml.col_category') }}</th>
+                        <th>{{ __('aml.publicaml.col_sent_usd') }}</th>
+                        <th>{{ __('aml.publicaml.col_received_usd') }}</th>
+                        <th>{{ __('aml.publicaml.col_tx') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (array_slice($paCounterparties, 0, 10) as $cp)
+                        <tr class="{{ ! empty($cp['sanctioned']) ? 'row-danger' : '' }}">
+                            <td class="mono">{{ \Illuminate\Support\Str::limit((string) ($cp['address'] ?? ''), 20, '') }}</td>
+                            <td>{{ $cp['label'] ?? '—' }}</td>
+                            <td>{{ $cp['category'] ?? '—' }}</td>
+                            <td>{{ isset($cp['sent_usd']) ? '$'.number_format((float) $cp['sent_usd'], 0) : '—' }}</td>
+                            <td>{{ isset($cp['received_usd']) ? '$'.number_format((float) $cp['received_usd'], 0) : '—' }}</td>
+                            <td>{{ $cp['tx_count'] ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+            @if (($pa['counterparty_bars'] ?? []) !== [])
+                <table class="chart" cellpadding="0" cellspacing="0">
+                    @foreach ($pa['counterparty_bars'] as $bar)
+                        <tr>
+                            <td style="width: 30%">{{ $bar['label'] }}@if ($bar['sanctioned']) · sanction @endif</td>
+                            <td style="width: 50%"><x-pdf-hbar :pct="$bar['pct']" :tone="$bar['sanctioned'] ? 'danger' : 'info'" /></td>
+                            <td class="chart-val" style="width: 20%">${{ number_format($bar['value'], 0) }}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            @endif
+        @endif
+
+        @if ($paSof !== null)
+            <h3>{{ __('aml.publicaml.source_of_funds') }}</h3>
+            <p>
+                {{ __('aml.publicaml.sof_risk') }}: {{ isset($paSof['risk_summary']) ? strtoupper((string) $paSof['risk_summary']) : '—' }}
+                @if (($paSof['inflow_risk'] ?? null) && $paSof['inflow_risk'] !== $paSof['risk_summary'])
+                    · {{ __('aml.publicaml.sof_inflow') }}: {{ strtoupper((string) $paSof['inflow_risk']) }}
+                @endif
+                @if (! ($paSof['coverage_complete'] ?? false))
+                    ({{ __('aml.publicaml.sof_partial') }})
+                @endif
+            </p>
+            @if (! empty($paSof['top_sources']))
+                <table>
+                    <tbody>
+                        @foreach ($paSof['top_sources'] as $ts)
+                            <tr>
+                                <td style="width: 28%">{{ $ts['label'] ?? $ts['category'] ?? '—' }}</td>
+                                <td>{{ isset($ts['percentage']) ? $ts['percentage'].'%' : '—' }}{{ ! empty($ts['sanctioned']) ? ' · sanction' : '' }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        @endif
+
+        @if ($pa['tainted_funding'])
+            <p class="muted">{{ __('aml.publicaml.tainted_funding_note') }}</p>
+        @endif
+        <p class="muted">{{ __('aml.disclaimer') }}</p>
     @endif
 
     @if ($showOnchain)
@@ -643,6 +970,24 @@
         </table>
         @endif
         @endif
+    @endif
+
+    @if (! empty($outcome))
+        <h2>{{ __('aml.outcome_title') }}</h2>
+        <table class="sheet">
+            <colgroup>
+                <col style="width: 30%">
+                <col style="width: 70%">
+            </colgroup>
+            <tbody>
+                @foreach ($outcome as $row)
+                    <tr>
+                        <td>{{ $row['label'] }}</td>
+                        <td @if (($row['tone'] ?? '') === 'danger') style="color: #f2635f;" @elseif (($row['tone'] ?? '') === 'warning') style="color: #b45309;" @endif>{{ $row['value'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
     @endif
 </body>
 </html>

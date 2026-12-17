@@ -5,14 +5,18 @@ namespace App\Services\Screening;
 
 use App\Enums\CheckStatus;
 use App\Enums\CheckType;
+use App\Enums\CheckVerdict;
 use App\Jobs\PollAddressScanJob;
+use App\Jobs\ProcessPublicAmlCheck;
 use App\Jobs\DispatchAmlWebhookJob;
 use App\Models\Check;
+use App\Models\CheckProviderResult;
 use App\Models\User;
 use App\Support\TronAddress;
 use App\Services\GoPlus\GoPlusClient;
 use App\Services\GoPlus\GoPlusException;
 use App\Services\Onchain\OnchainEnrichmentService;
+use App\Services\PublicAml\PublicAmlService;
 use App\Services\Risk\RiskScoringService;
 use Throwable;
 
@@ -22,6 +26,7 @@ class ScreeningService
         private GoPlusClient $client,
         private RiskScoringService $scoring,
         private OnchainEnrichmentService $enrichment,
+        private PublicAmlService $publicAml,
     ) {}
 
     /**
@@ -29,6 +34,10 @@ class ScreeningService
      */
     public function runAddress(User $user, string $address, ?string $chainId, array $meta = []): Check
     {
+        if ($this->isProviderOnlyChain($chainId)) {
+            return $this->runProviderOnly($user, CheckType::Address, $address, $chainId, $meta);
+        }
+
         return $this->runSync($user, CheckType::Address, $address, $chainId, fn () => $this->client->addressSecurity($address, $chainId), $meta);
     }
 
@@ -61,6 +70,10 @@ class ScreeningService
      */
     public function startScan(User $user, string $address, string $chainId, array $meta = []): Check
     {
+        if ($this->isProviderOnlyChain($chainId)) {
+            return $this->runProviderOnly($user, CheckType::Scan, $address, $chainId, $meta);
+        }
+
         if ($this->usesImmediateScan($address, $chainId)) {
             return $this->runScanFallback($user, $address, $chainId, null, $meta);
         }
@@ -145,9 +158,17 @@ class ScreeningService
                 'raw_response' => $result,
                 'error_message' => null,
             ]);
+            $this->recordGoPlusResult($check, 'completed', $scored);
+            $this->dispatchPublicAml($check);
             $this->enrichment->fill($check->refresh());
             $this->notify($check->refresh(), 'check.completed');
         } catch (GoPlusException|Throwable $e) {
+            if ($this->canDeferToPublicAml($check)) {
+                $this->recordGoPlusResult($check, 'failed', null, $e->getMessage());
+                $this->dispatchPublicAml($check);
+
+                return $check->refresh();
+            }
             $this->fail($check, $e->getMessage());
         }
 
@@ -183,6 +204,8 @@ class ScreeningService
             'raw_response' => $result,
             'error_message' => null,
         ]);
+        $this->recordGoPlusResult($check, 'completed', $scored);
+        $this->dispatchPublicAml($check);
 
         return $this->notify($this->enrichment->fill($check->refresh()), 'check.completed');
     }
@@ -224,9 +247,17 @@ class ScreeningService
                 'flags' => $scored['flags'],
                 'raw_response' => $result,
             ]);
+            $this->recordGoPlusResult($check, 'completed', $scored);
+            $this->dispatchPublicAml($check);
             $this->enrichment->fill($check->refresh());
             $this->notify($check->refresh(), 'check.completed');
         } catch (GoPlusException|Throwable $e) {
+            if ($this->canDeferToPublicAml($check)) {
+                $this->recordGoPlusResult($check, 'failed', null, $e->getMessage());
+                $this->dispatchPublicAml($check);
+
+                return $check->refresh();
+            }
             $check->update([
                 'status' => CheckStatus::Failed,
                 'error_message' => $e->getMessage(),
@@ -235,6 +266,78 @@ class ScreeningService
         }
 
         return $check->refresh();
+    }
+
+    /**
+     * Chains GoPlus cannot screen but PublicAML can (e.g. Bitcoin):
+     * the check is finalized solely by the PublicAML provider job.
+     */
+    private function isProviderOnlyChain(?string $chainId): bool
+    {
+        if ($chainId === null || $chainId === '') {
+            return false;
+        }
+        $unsupported = (array) config('goplus.unsupported_chains', []);
+        $supported = (array) config('goplus.chains', []);
+        $goplusOk = ! in_array($chainId, $unsupported, true) && array_key_exists($chainId, $supported);
+
+        return ! $goplusOk
+            && $this->publicAml->enabled()
+            && $this->publicAml->publicChain($chainId) !== null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $meta
+     */
+    private function runProviderOnly(User $user, CheckType $type, string $subject, ?string $chainId, array $meta = []): Check
+    {
+        $check = Check::query()->create([
+            'user_id' => $user->id,
+            'type' => $type,
+            'subject' => $subject,
+            'chain_id' => $chainId,
+            'status' => CheckStatus::Pending,
+            'locale' => app()->getLocale(),
+            'previous_check_id' => $meta['previous_check_id'] ?? null,
+            'case_id' => $meta['case_id'] ?? null,
+        ]);
+
+        $this->recordGoPlusResult($check, 'unsupported', null, 'GoPlus does not support this chain.');
+        $this->dispatchPublicAml($check);
+
+        return $check;
+    }
+
+    private function canDeferToPublicAml(Check $check): bool
+    {
+        return $check->type->isWallet() && $this->publicAml->supports($check);
+    }
+
+    private function dispatchPublicAml(Check $check): void
+    {
+        if ($this->canDeferToPublicAml($check)) {
+            ProcessPublicAmlCheck::dispatch($check->id);
+        }
+    }
+
+    /**
+     * @param  array{verdict?: CheckVerdict, score?: int, flags?: mixed}|null  $scored
+     */
+    private function recordGoPlusResult(Check $check, string $status, ?array $scored, ?string $error = null): void
+    {
+        $result = $check->providerResult(CheckProviderResult::PROVIDER_GOPLUS)
+            ?? new CheckProviderResult([
+                'check_id' => $check->id,
+                'provider' => CheckProviderResult::PROVIDER_GOPLUS,
+            ]);
+        $result->fill([
+            'status' => $status,
+            'verdict' => $scored['verdict']?->value ?? null,
+            'risk_score' => isset($scored['score']) ? (int) $scored['score'] : null,
+            'risk_level' => null,
+            'error' => $error,
+            'checked_at' => now(),
+        ])->save();
     }
 
     private function notify(Check $check, string $event): Check

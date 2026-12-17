@@ -70,6 +70,16 @@ class Check extends Model
         return $this->hasMany(ActivityLog::class);
     }
 
+    public function providerResults(): HasMany
+    {
+        return $this->hasMany(CheckProviderResult::class);
+    }
+
+    public function providerResult(string $provider): ?CheckProviderResult
+    {
+        return $this->providerResults()->where('provider', $provider)->first();
+    }
+
     public function chainName(): ?string
     {
         if (! $this->chain_id) {

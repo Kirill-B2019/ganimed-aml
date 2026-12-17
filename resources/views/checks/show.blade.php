@@ -13,6 +13,7 @@
         $quietRadarCount = $quietRadarCount ?? 0;
         $freshness = $freshness ?? [];
         $delta = $delta ?? null;
+        $providersPending = in_array($publicAml['status'] ?? null, ['pending', 'processing'], true);
     @endphp
 
     <div class="sticky top-16 z-20 border-b border-line bg-ink/95 backdrop-blur-sm">
@@ -66,10 +67,11 @@
 
     <div
         class="py-8"
-        @if ($check->isPending() || ($needsOnchainFetch ?? false))
+        @if ($check->isPending() || ($needsOnchainFetch ?? false) || $providersPending)
             x-data="checkWaiter({
                 pending: {{ $check->isPending() ? 'true' : 'false' }},
                 enrich: {{ ($needsOnchainFetch ?? false) ? 'true' : 'false' }},
+                providersPending: {{ $providersPending ? 'true' : 'false' }},
                 statusUrl: @js(route('checks.status', $check)),
                 enrichUrl: @js(route('checks.enrich', $check)),
                 scanTitle: @js(__('aml.processing_title')),
@@ -134,6 +136,7 @@
                         >{{ $check->risk_score ?? '—' }}</div>
                         @if ($riskGrade)
                             <p class="mt-1 text-sm font-medium" style="color: {{ $riskGrade->swatch() }}">{{ $riskGrade->label() }}</p>
+                            <p class="mt-0.5 text-xs text-muted">{{ $riskGrade->range() }} · {{ $riskGrade->hint() }}</p>
                         @endif
                         @if ($check->isCompleted() && ! empty($scoreBreakdown['formula']))
                             <p class="mt-1 text-xs text-muted">{{ $scoreBreakdown['formula'] }}</p>
@@ -192,6 +195,26 @@
                                 <td class="py-2 pr-4 font-mono">{{ $delta['inflows']['from'] }}</td>
                                 <td class="py-2 font-mono">{{ $delta['inflows']['to'] }}</td>
                             </tr>
+                            @if (! empty($delta['publicaml']))
+                                @php $paDelta = $delta['publicaml']; @endphp
+                                <tr class="border-t border-line">
+                                    <td class="py-2 pr-4 text-muted">PublicAML {{ __('aml.score') }}</td>
+                                    <td class="py-2 pr-4 font-mono">{{ $paDelta['score']['from'] ?? '—' }}</td>
+                                    <td class="py-2 font-mono">{{ $paDelta['score']['to'] ?? '—' }}</td>
+                                </tr>
+                                <tr class="border-t border-line">
+                                    <td class="py-2 pr-4 text-muted">PublicAML {{ __('aml.publicaml.level_title') }}</td>
+                                    <td class="py-2 pr-4">{{ $paDelta['level']['from'] ?? '—' }}</td>
+                                    <td class="py-2">{{ $paDelta['level']['to'] ?? '—' }}</td>
+                                </tr>
+                                @if (! empty($paDelta['sources_added']))
+                                    <tr class="border-t border-line">
+                                        <td class="py-2 pr-4 text-muted">{{ __('aml.delta_pa_sources_added') }}</td>
+                                        <td class="py-2 pr-4 text-muted">—</td>
+                                        <td class="py-2 font-mono text-xs">{{ implode(', ', $paDelta['sources_added']) }}</td>
+                                    </tr>
+                                @endif
+                            @endif
                         </tbody>
                     </table>
                     @if ($delta['flags_added'] !== [])
@@ -348,6 +371,10 @@
                     <div class="font-medium">{{ __('aml.error') }}</div>
                     {{ $check->error_message }}
                 </div>
+            @endif
+
+            @if ($isWalletReport)
+                @include('checks.partials.publicaml')
             @endif
 
             @if ($check->isCompleted())
@@ -636,6 +663,23 @@
                                                 <div class="text-xs text-muted">{{ $log->note() }}</div>
                                             @endif
                                         </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </x-report-section>
+            @endif
+
+            @if (! empty($outcome))
+                <x-report-section :title="__('aml.outcome_title')">
+                    <div class="overflow-x-auto">
+                        <table class="ui-table">
+                            <tbody>
+                                @foreach ($outcome as $row)
+                                    <tr>
+                                        <td class="w-44 whitespace-nowrap py-2 pr-4 align-top text-xs font-medium uppercase tracking-wide text-muted">{{ $row['label'] }}</td>
+                                        <td class="py-2 text-sm {{ ($row['tone'] ?? 'info') === 'danger' ? 'text-rose' : (($row['tone'] ?? '') === 'warning' ? 'text-amber' : (($row['tone'] ?? '') === 'success' ? 'text-teal' : 'text-mist')) }}">{{ $row['value'] }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

@@ -222,13 +222,19 @@ class OnchainEnrichmentService
         }
 
         $error = (string) ($enrichment['error'] ?? '');
-        if ($error === '') {
-            return false;
-        }
 
+        return $error !== '' && $this->isTransientError($error);
+    }
+
+    private function isTransientError(string $error): bool
+    {
         return str_contains($error, '429')
             || str_contains($error, 'allowed_rps')
-            || str_contains($error, 'Too Many Attempts');
+            || str_contains($error, 'Too Many Attempts')
+            || str_contains($error, 'cURL error')
+            || str_contains($error, 'SSL')
+            || str_contains($error, 'timed out')
+            || str_contains($error, 'Could not resolve');
     }
 
     public function needsFetch(Check $check): bool
@@ -236,15 +242,32 @@ class OnchainEnrichmentService
         $enrichment = is_array($check->enrichment) ? $check->enrichment : null;
 
         if ($check->type === CheckType::Token) {
-            return TronAddress::isTron($check->subject)
-                && ($enrichment === null || $enrichment === []);
+            if (! TronAddress::isTron($check->subject)) {
+                return false;
+            }
+
+            return $enrichment === null
+                || $enrichment === []
+                || $this->hasTransientError($enrichment);
         }
 
         if (! in_array($check->type, [CheckType::Address, CheckType::Scan], true)) {
             return false;
         }
 
-        return $enrichment === null || $enrichment === [];
+        return $enrichment === null
+            || $enrichment === []
+            || $this->hasTransientError($enrichment);
+    }
+
+    /**
+     * @param  array<string, mixed>  $enrichment
+     */
+    private function hasTransientError(array $enrichment): bool
+    {
+        $error = (string) ($enrichment['error'] ?? '');
+
+        return $error !== '' && $this->isTransientError($error);
     }
 
     /**
@@ -559,7 +582,24 @@ class OnchainEnrichmentService
         }
         if (count($hop1) > $neighborCap) {
             $truncated = true;
+            $stats = $this->hop1PeerStats($edges, $subject, $hop1);
+            $scores = $stats['scores'];
+            usort($hop1, fn ($a, $b) => ($scores[$b] ?? 0.0) <=> ($scores[$a] ?? 0.0));
             $keep = array_slice($hop1, 0, $neighborCap);
+            // Резерв до 3 слотов за пределами cap: сначала спам-пиры (риск),
+            // затем лучшие пылевые — они видны только за переключателем «показать пыль».
+            $extra = 0;
+            foreach (['spam', 'dust_only'] as $kind) {
+                foreach (array_slice($hop1, $neighborCap) as $id) {
+                    if ($extra >= 3) {
+                        break 2;
+                    }
+                    if (isset($stats[$kind][$id]) && ! in_array($id, $keep, true)) {
+                        $keep[] = $id;
+                        $extra++;
+                    }
+                }
+            }
             $allowed = array_flip(array_merge([$subject], $keep));
             $nodes = array_intersect_key($nodes, $allowed);
             $edges = array_values(array_filter(
@@ -569,7 +609,12 @@ class OnchainEnrichmentService
         }
         if (count($nodes) > $maxNodes) {
             $truncated = true;
-            $keepIds = array_slice(array_keys($nodes), 0, $maxNodes);
+            $ordered = array_keys($nodes);
+            usort($ordered, function ($a, $b) use ($nodes, $subject) {
+                $rank = fn ($id) => $id === $subject ? 0 : ((int) ($nodes[$id]['hop'] ?? 1) === 1 ? 1 : 2);
+                return $rank($a) <=> $rank($b);
+            });
+            $keepIds = array_slice($ordered, 0, $maxNodes);
             if (! in_array($subject, $keepIds, true)) {
                 $keepIds[0] = $subject;
             }
@@ -582,6 +627,50 @@ class OnchainEnrichmentService
         }
 
         return $truncated;
+    }
+
+    /**
+     * Rank hop-1 peers so money/non-dust edges survive trimming before dust spam.
+     *
+     * @param  list<array<string, mixed>>  $edges
+     * @param  list<string>  $hop1
+     * @return array{scores: array<string, float>, spam: array<string, true>, dust_only: array<string, true>}
+     */
+    private function hop1PeerStats(array $edges, string $subject, array $hop1): array
+    {
+        $hop1 = array_fill_keys($hop1, true);
+        $scores = [];
+        $spam = [];
+        $dustOnly = array_fill_keys(array_keys($hop1), true);
+        foreach ($edges as $edge) {
+            if (! is_array($edge)) {
+                continue;
+            }
+            $peer = null;
+            if (($edge['to'] ?? '') === $subject) {
+                $peer = (string) ($edge['from'] ?? '');
+            } elseif (($edge['from'] ?? '') === $subject) {
+                $peer = (string) ($edge['to'] ?? '');
+            }
+            if ($peer === '' || ! isset($hop1[$peer])) {
+                continue;
+            }
+            $hygiene = (string) ($edge['hygiene'] ?? '');
+            $isDust = $hygiene === 'dust' || ! empty($edge['any_dust']);
+            $weight = $isDust ? 0.001 : ($hygiene === 'spam' ? 0.01 : 1.0);
+            $amount = isset($edge['raw'], $edge['decimals'])
+                ? (float) $edge['raw'] / (10 ** max(0, (int) $edge['decimals']))
+                : 0.0;
+            $scores[$peer] = ($scores[$peer] ?? 0.0) + $weight * ($amount + (float) ($edge['count'] ?? 1));
+            if ($hygiene === 'spam') {
+                $spam[$peer] = true;
+            }
+            if (! $isDust) {
+                unset($dustOnly[$peer]);
+            }
+        }
+
+        return ['scores' => $scores, 'spam' => $spam, 'dust_only' => $dustOnly];
     }
 
     /**

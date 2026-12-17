@@ -92,13 +92,13 @@ class CheckScreeningTest extends TestCase
             ->assertDontSee('Глубокое сканирование выполняется', false);
     }
 
-    public function test_ethereum_chain_is_rejected(): void
+    public function test_unsupported_chain_is_rejected(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)->post('/checks/address', [
             'address' => '0x408e41876cccdc0f92210600ef50372656052a38',
-            'chain_id' => '1',
+            'chain_id' => 'solana',
         ])->assertSessionHasErrors('chain_id');
     }
 

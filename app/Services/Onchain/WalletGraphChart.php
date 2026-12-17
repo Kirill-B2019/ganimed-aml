@@ -14,6 +14,7 @@ class WalletGraphChart
         'contract' => '#0f766e',
         'token' => '#4f46e5',
         'spam' => '#be123c',
+        'sanctioned' => '#dc2626',
         'dust' => '#d97706',
         'unknown' => '#94a3b8',
         'in' => '#c7d2fe',
@@ -28,6 +29,7 @@ class WalletGraphChart
         'contract' => '#52b8aa',
         'token' => '#967dff',
         'spam' => '#f2635f',
+        'sanctioned' => '#ef4444',
         'dust' => '#e8b640',
         'unknown' => '#a1a3a5',
         'in' => '#52b8aa',
@@ -58,9 +60,7 @@ class WalletGraphChart
             file_put_contents($path, $svg);
         }
 
-        $src = 'file:///'.str_replace('\\', '/', $path);
-
-        return '<img src="'.$src.'" width="520" height="400" alt="">';
+        return '<img src="'.str_replace('\\', '/', $path).'" width="520" height="400" alt="">';
     }
 
     /**
@@ -102,23 +102,36 @@ class WalletGraphChart
             }
         }
 
-        $hop1Rx = $forPdf ? 150 : 200;
-        $hop1Ry = $forPdf ? 110 : 150;
-        $hop2Rx = $forPdf ? 195 : 250;
-        $hop2Ry = $forPdf ? 148 : 195;
+        $subjectId = is_array($subject) ? (string) ($subject['id'] ?? '') : '';
+        $placed = $this->layoutPositions($hop1, $hop2, $edges, $subjectId, $cx, $cy, $width, $height, $forPdf);
 
-        $placed = [];
-        foreach ($hop1 as $i => $node) {
-            $placed[(string) $node['id']] = $this->ringPoint($cx, $cy, $hop1Rx, $hop1Ry, $i, max(count($hop1), 1), -90);
+        $flagsById = [];
+        $assetsById = [];
+        foreach ($nodes as $node) {
+            if (! is_array($node) || empty($node['id'])) {
+                continue;
+            }
+            $nid = (string) $node['id'];
+            $flagsById[$nid] = is_array($node['flags'] ?? null) ? $node['flags'] : [];
         }
-        foreach ($hop2 as $i => $node) {
-            $placed[(string) $node['id']] = $this->ringPoint($cx, $cy, $hop2Rx, $hop2Ry, $i, max(count($hop2), 1), -75);
-        }
-        if (is_array($subject) && ! empty($subject['id'])) {
-            $placed[(string) $subject['id']] = [$cx, $cy];
+        foreach ($edges as $edge) {
+            if (! is_array($edge)) {
+                continue;
+            }
+            $assetLabel = $this->edgeAssetLabel($edge);
+            if ($assetLabel === '') {
+                continue;
+            }
+            foreach (['from', 'to'] as $side) {
+                $eid = (string) ($edge[$side] ?? '');
+                if ($eid !== '') {
+                    $assetsById[$eid][$assetLabel] = true;
+                }
+            }
         }
 
         $markup = '';
+        $edgeIdx = 0;
         foreach ($edges as $edge) {
             if (! is_array($edge)) {
                 continue;
@@ -130,12 +143,15 @@ class WalletGraphChart
             }
             $hygiene = (string) ($edge['hygiene'] ?? '');
             $direction = (string) ($edge['direction'] ?? 'in');
+            $edgeSanctioned = in_array('sanctioned', $flagsById[$from] ?? [], true)
+                || in_array('sanctioned', $flagsById[$to] ?? [], true);
             $color = match (true) {
+                $edgeSanctioned => $this->color('sanctioned', $forPdf),
                 $hygiene === 'spam' => $this->color('spam', $forPdf),
                 $hygiene === 'dust' || ! empty($edge['any_dust']) => $this->color('dust', $forPdf),
                 default => $this->color($direction, $forPdf),
             };
-            $strokeWidth = ($hygiene === 'spam' || $hygiene === 'dust' || ! empty($edge['any_dust'])) ? 3 : 2;
+            $strokeWidth = ($edgeSanctioned || $hygiene === 'spam' || $hygiene === 'dust' || ! empty($edge['any_dust'])) ? 3 : 2;
             $x1 = round($placed[$from][0], 1);
             $y1 = round($placed[$from][1], 1);
             $x2 = round($placed[$to][0], 1);
@@ -151,16 +167,25 @@ class WalletGraphChart
                     $strokeWidth
                 );
             } else {
+                $len = hypot($x2 - $x1, $y2 - $y1);
+                $off = ($edgeIdx % 2 === 0 ? 1 : -1) * min(14.0, $len * 0.08);
+                $nx = $len > 0 ? -($y2 - $y1) / $len : 0.0;
+                $ny = $len > 0 ? ($x2 - $x1) / $len : 0.0;
+                $qx = round(($x1 + $x2) / 2 + $nx * $off, 1);
+                $qy = round(($y1 + $y2) / 2 + $ny * $off, 1);
                 $markup .= sprintf(
-                    '<line x1="%s" y1="%s" x2="%s" y2="%s" fill="none" stroke="%s" stroke-width="%s"/>',
+                    '<path d="M %s %s Q %s %s %s %s" fill="none" stroke="%s" stroke-width="%s"/>',
                     $x1,
                     $y1,
+                    $qx,
+                    $qy,
                     $x2,
                     $y2,
                     $color,
                     $strokeWidth
                 );
             }
+            $edgeIdx++;
         }
 
         foreach (array_merge($hop2, $hop1) as $node) {
@@ -173,23 +198,97 @@ class WalletGraphChart
                 false,
                 $indexById[$id] ?? null,
                 $forPdf,
+                $this->tooltip($id, $node, $flagsById, $assetsById),
             );
         }
         if (is_array($subject)) {
-            $markup .= $this->nodeMarkup($subject, [$cx, $cy], $cx, $cy, true, null, $forPdf);
+            $markup .= $this->nodeMarkup($subject, [$cx, $cy], $cx, $cy, true, null, $forPdf, $this->tooltip((string) ($subject['id'] ?? ''), $subject, $flagsById, $assetsById));
+        }
+
+        // Side captions: incoming peers left, outgoing right.
+        $inN = 0;
+        $outN = 0;
+        foreach ($hop1 as $node) {
+            $p = $placed[(string) $node['id']] ?? null;
+            if ($p === null) {
+                continue;
+            }
+            if ($p[0] < $cx) {
+                $inN++;
+            } else {
+                $outN++;
+            }
+        }
+        $sideCaption = '';
+        if ($inN > 0 || $outN > 0) {
+            $capFont = $forPdf ? ' font-family="Helvetica"' : '';
+            $capFill = $forPdf ? '#6b7280' : '#8b93a1';
+            if ($inN > 0) {
+                $sideCaption .= sprintf(
+                    '<text x="%s" y="%s" text-anchor="middle" font-size="%s"%s fill="%s" letter-spacing="1">%s</text>',
+                    (int) round($width * 0.20),
+                    $forPdf ? 16 : 22,
+                    $forPdf ? '8' : '10',
+                    $capFont,
+                    $capFill,
+                    htmlspecialchars('⇣ '.__('aml.graph_side_in'), ENT_QUOTES | ENT_XML1, 'UTF-8')
+                );
+            }
+            if ($outN > 0) {
+                $sideCaption .= sprintf(
+                    '<text x="%s" y="%s" text-anchor="middle" font-size="%s"%s fill="%s" letter-spacing="1">%s</text>',
+                    (int) round($width * 0.80),
+                    $forPdf ? 16 : 22,
+                    $forPdf ? '8' : '10',
+                    $capFont,
+                    $capFill,
+                    htmlspecialchars('⇡ '.__('aml.graph_side_out'), ENT_QUOTES | ENT_XML1, 'UTF-8')
+                );
+            }
         }
 
         if ($forPdf) {
             return '<?xml version="1.0" encoding="UTF-8"?>'
                 .'<svg xmlns="http://www.w3.org/2000/svg" width="'.$width.'" height="'.$height.'">'
                 .'<rect x="0" y="0" width="'.$width.'" height="'.$height.'" fill="#ffffff" stroke="none"></rect>'
+                .$sideCaption
                 .$markup
                 .'</svg>';
         }
 
         return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 '.$width.' '.$height.'" class="w-full h-auto" role="img">'
+            .$sideCaption
             .$markup
             .'</svg>';
+    }
+
+    /**
+     * Keep only the given node ids and edges between them.
+     *
+     * @param  array<string, mixed>  $graph
+     * @param  list<string>  $keepIds
+     * @return array<string, mixed>
+     */
+    public function filter(array $graph, array $keepIds): array
+    {
+        $keep = array_fill_keys($keepIds, true);
+        $nodes = array_values(array_filter(
+            is_array($graph['nodes'] ?? null) ? $graph['nodes'] : [],
+            fn ($n) => is_array($n) && isset($keep[(string) ($n['id'] ?? '')]),
+        ));
+        $edges = array_values(array_filter(
+            is_array($graph['edges'] ?? null) ? $graph['edges'] : [],
+            fn ($e) => is_array($e)
+                && isset($keep[(string) ($e['from'] ?? '')])
+                && isset($keep[(string) ($e['to'] ?? '')]),
+        ));
+
+        return [
+            'nodes' => $nodes,
+            'edges' => $edges,
+            'truncated' => (bool) ($graph['truncated'] ?? false),
+            'pending' => (bool) ($graph['pending'] ?? false),
+        ];
     }
 
     /**
@@ -274,7 +373,7 @@ class WalletGraphChart
         }
 
         $out = [];
-        foreach (['spam', 'dust', 'contract', 'token', 'eoa', 'unknown'] as $key) {
+        foreach (['sanctioned', 'spam', 'dust', 'contract', 'token', 'eoa', 'unknown'] as $key) {
             if ($key === 'spam' || $key === 'dust' || isset($present[$key])) {
                 $out[$key] = $this->color($key);
             }
@@ -284,10 +383,44 @@ class WalletGraphChart
     }
 
     /**
+     * Rich hover tooltip: address, tx counts, assets, flags.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<string, list<string>>  $flagsById
+     * @param  array<string, array<string, true>>  $assetsById
+     */
+    private function tooltip(string $id, array $node, array $flagsById, array $assetsById): string
+    {
+        $parts = [$id];
+        $in = (int) ($node['in_count'] ?? 0);
+        $out = (int) ($node['out_count'] ?? 0);
+        if ($in > 0 || $out > 0) {
+            $parts[] = '⇣'.$in.' ⇡'.$out;
+        }
+        $assets = array_keys($assetsById[$id] ?? []);
+        if ($assets !== []) {
+            $parts[] = implode(', ', $assets);
+        }
+        $flags = $flagsById[$id] ?? (is_array($node['flags'] ?? null) ? $node['flags'] : []);
+        $flagLabels = [];
+        foreach ($flags as $flag) {
+            $flag = (string) $flag;
+            $key = 'aml.graph_kind_'.$flag;
+            $label = __($key);
+            $flagLabels[] = $label !== $key ? $label : $flag;
+        }
+        if ($flagLabels !== []) {
+            $parts[] = implode(', ', $flagLabels);
+        }
+
+        return implode(' · ', $parts);
+    }
+
+    /**
      * @param  array<string, mixed>  $node
      * @param  array{0: float, 1: float}  $pos
      */
-    private function nodeMarkup(array $node, array $pos, float $cx, float $cy, bool $center, ?int $n, bool $forPdf = false): string
+    private function nodeMarkup(array $node, array $pos, float $cx, float $cy, bool $center, ?int $n, bool $forPdf = false, ?string $tooltip = null): string
     {
         $id = (string) ($node['id'] ?? '');
         $kind = (string) ($node['kind'] ?? 'unknown');
@@ -312,7 +445,7 @@ class WalletGraphChart
         } else {
             $inner = sprintf(
                 '<title>%s</title><circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="2"/>',
-                htmlspecialchars($id, ENT_QUOTES | ENT_XML1, 'UTF-8'),
+                htmlspecialchars($tooltip ?? $id, ENT_QUOTES | ENT_XML1, 'UTF-8'),
                 $cxNode,
                 $cyNode,
                 $r,
@@ -360,6 +493,10 @@ class WalletGraphChart
             );
         }
 
+        if (! $center) {
+            $inner .= $this->riskBadgeMarkup($node, $pos, $r, $forPdf);
+        }
+
         if ($url === null) {
             return $inner;
         }
@@ -373,12 +510,44 @@ class WalletGraphChart
     }
 
     /**
+     * Small risk badge ("!") drawn on risky peer nodes.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array{0: float, 1: float}  $pos
+     */
+    private function riskBadgeMarkup(array $node, array $pos, float $r, bool $forPdf): string
+    {
+        $flags = is_array($node['flags'] ?? null) ? $node['flags'] : [];
+        if (array_intersect($flags, ['sanctioned', 'spam']) === []) {
+            return '';
+        }
+        $bx = round($pos[0] + $r - 2, 1);
+        $by = round($pos[1] - $r + 2, 1);
+        $font = $forPdf ? ' font-family="Helvetica"' : '';
+        $stroke = $forPdf ? '#ffffff' : '#eceef2';
+
+        return sprintf(
+            '<circle cx="%s" cy="%s" r="5.5" fill="#ef4444" stroke="%s" stroke-width="1.5"/>'
+            .'<text x="%s" y="%s" text-anchor="middle" font-size="8" font-weight="bold"%s fill="#ffffff">!</text>',
+            $bx,
+            $by,
+            $stroke,
+            $bx,
+            round($by + 2.8, 1),
+            $font
+        );
+    }
+
+    /**
      * @param  list<string>  $flags
      */
     public function fillColor(string $kind, array $flags, bool $center, bool $forPdf = false): string
     {
         if ($center) {
             return $this->color('subject', $forPdf);
+        }
+        if (in_array('sanctioned', $flags, true)) {
+            return $this->color('sanctioned', $forPdf);
         }
         if (in_array('spam', $flags, true) || $kind === 'spam') {
             return $this->color('spam', $forPdf);
@@ -402,6 +571,9 @@ class WalletGraphChart
      */
     private function toneKey(string $kind, array $flags): string
     {
+        if (in_array('sanctioned', $flags, true)) {
+            return 'sanctioned';
+        }
         if (in_array('spam', $flags, true) || $kind === 'spam') {
             return 'spam';
         }
@@ -425,6 +597,9 @@ class WalletGraphChart
         $kindKey = in_array($kind, ['eoa', 'contract', 'token', 'spam', 'unknown'], true) ? $kind : 'unknown';
         if ($kindKey !== 'spam') {
             $parts[] = $kindKey;
+        }
+        if (in_array('sanctioned', $flags, true)) {
+            $parts[] = 'sanctioned';
         }
         if (in_array('dust', $flags, true)) {
             $parts[] = 'dust';
@@ -455,6 +630,137 @@ class WalletGraphChart
     }
 
     /**
+     * Mind-map layout: subject in the center, incoming peers on the left,
+     * outgoing on the right; hop-2 peers sit outward next to their hop-1 anchor.
+     *
+     * @param  list<array<string, mixed>>  $hop1
+     * @param  list<array<string, mixed>>  $hop2
+     * @param  list<array<string, mixed>>  $edges
+     * @return array<string, array{0: float, 1: float}>
+     */
+    private function layoutPositions(array $hop1, array $hop2, array $edges, string $subjectId, float $cx, float $cy, int $width, int $height, bool $forPdf): array
+    {
+        $placed = [];
+        if ($subjectId !== '') {
+            $placed[$subjectId] = [$cx, $cy];
+        }
+
+        $hop1Ids = [];
+        foreach ($hop1 as $node) {
+            $hop1Ids[(string) $node['id']] = true;
+        }
+
+        // Flow weights of each hop-1 peer relative to the subject.
+        $inW = [];
+        $outW = [];
+        foreach ($edges as $edge) {
+            if (! is_array($edge)) {
+                continue;
+            }
+            $from = (string) ($edge['from'] ?? '');
+            $to = (string) ($edge['to'] ?? '');
+            $w = max(1, (int) ($edge['count'] ?? 1));
+            if (($edge['hygiene'] ?? '') === 'dust' || ! empty($edge['any_dust'])) {
+                $w = max(1, (int) round($w * 0.3));
+            }
+            if ($subjectId === '') {
+                continue;
+            }
+            if ($to === $subjectId && isset($hop1Ids[$from])) {
+                $inW[$from] = ($inW[$from] ?? 0) + $w;
+            } elseif ($from === $subjectId && isset($hop1Ids[$to])) {
+                $outW[$to] = ($outW[$to] ?? 0) + $w;
+            }
+        }
+
+        // Split hop-1 peers into incoming (left) / outgoing (right) columns.
+        $sides = ['in' => [], 'out' => []];
+        foreach ($hop1 as $node) {
+            $id = (string) $node['id'];
+            $iw = $inW[$id] ?? 0;
+            $ow = $outW[$id] ?? 0;
+            if ($iw === $ow) {
+                $side = count($sides['in']) <= count($sides['out']) ? 'in' : 'out';
+            } else {
+                $side = $iw > $ow ? 'in' : 'out';
+            }
+            $sides[$side][] = ['node' => $node, 'w' => $iw + $ow];
+        }
+        foreach ($sides as &$list) {
+            usort($list, fn ($a, $b) => $b['w'] <=> $a['w']);
+        }
+        unset($list);
+
+        $top = $forPdf ? 34 : 48;
+        $bottom = $height - ($forPdf ? 40 : 56);
+        $leftX = (int) round($width * 0.20);
+        $rightX = (int) round($width * 0.80);
+        $sideOf = [];
+
+        foreach (['in' => $leftX, 'out' => $rightX] as $side => $x) {
+            $list = $sides[$side];
+            $n = count($list);
+            if ($n === 0) {
+                continue;
+            }
+            $avail = max(10.0, $bottom - $top);
+            $step = $n > 1 ? min($forPdf ? 52.0 : 58.0, $avail / ($n - 1)) : 0.0;
+            $startY = $cy - ($step * ($n - 1)) / 2;
+            $startY = max($top, min($startY, $bottom - $step * ($n - 1)));
+            foreach ($list as $i => $item) {
+                $id = (string) $item['node']['id'];
+                $placed[$id] = [(float) $x, round($startY + $i * $step, 1)];
+                $sideOf[$id] = $side;
+            }
+        }
+
+        // Hop-2 peers: outward of their hop-1 anchor on the same side.
+        $perAnchor = [];
+        $hop2Index = [];
+        foreach ($hop2 as $i => $node) {
+            $hop2Index[(string) $node['id']] = $i;
+        }
+        foreach ($hop2 as $node) {
+            $id = (string) $node['id'];
+            $anchor = null;
+            foreach ($edges as $edge) {
+                if (! is_array($edge)) {
+                    continue;
+                }
+                $from = (string) ($edge['from'] ?? '');
+                $to = (string) ($edge['to'] ?? '');
+                if ($from === $id && isset($hop1Ids[$to])) {
+                    $anchor = $to;
+                    break;
+                }
+                if ($to === $id && isset($hop1Ids[$from])) {
+                    $anchor = $from;
+                    break;
+                }
+            }
+            $side = $anchor !== null ? ($sideOf[$anchor] ?? 'out') : 'out';
+            $k = $perAnchor[$anchor ?? $id] = ($perAnchor[$anchor ?? $id] ?? -1) + 1;
+            if ($anchor !== null && isset($placed[$anchor])) {
+                [$ax, $ay] = $placed[$anchor];
+                $dir = $side === 'in' ? -1 : 1;
+                $x = $ax + $dir * ($forPdf ? 56 : 70);
+                $y = $ay + (($k % 2 === 0 ? 1 : -1) * (int) ceil(($k + 1) / 2)) * ($forPdf ? 18 : 22);
+                $placed[$id] = [$x, $y];
+            } else {
+                // No anchor: park on the outer edge, alternating sides.
+                $n = count($hop2);
+                $idx = $hop2Index[$id] ?? 0;
+                $dir = $idx % 2 === 0 ? -1 : 1;
+                $x = $width * ($dir < 0 ? 0.08 : 0.92);
+                $y = $top + ($n > 1 ? ($idx * ($bottom - $top)) / max(1, $n - 1) : ($bottom - $top) / 2);
+                $placed[$id] = [(float) $x, round($y, 1)];
+            }
+        }
+
+        return $placed;
+    }
+
+    /**
      * @return array{0: float, 1: float, 2: string}
      */
     private function outerLabel(float $x, float $y, float $cx, float $cy, float $pad): array
@@ -472,13 +778,4 @@ class WalletGraphChart
         return [$lx, $ly, $anchor];
     }
 
-    /**
-     * @return array{0: float, 1: float}
-     */
-    private function ringPoint(float $cx, float $cy, float $rx, float $ry, int $i, int $n, float $startDeg): array
-    {
-        $angle = deg2rad($startDeg + ($i * 360 / $n));
-
-        return [$cx + $rx * cos($angle), $cy + $ry * sin($angle)];
-    }
 }

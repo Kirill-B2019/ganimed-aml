@@ -320,7 +320,7 @@ class RiskScoringService
             }
             $key = (string) ($flag['key'] ?? '');
             $severity = (string) ($flag['severity'] ?? 'review');
-            if ($severity === 'clear' || $key === '') {
+            if (in_array($severity, ['clear', 'info'], true) || $key === '') {
                 continue;
             }
             if ($key === 'onchain_hygiene') {

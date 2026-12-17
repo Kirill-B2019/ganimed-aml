@@ -49,22 +49,30 @@ document.addEventListener('alpine:init', () => {
 
     Alpine.data('checkWaiter', (opts) => ({
         init() {
-            const title = opts.scanTitle || '';
-            const body = opts.pending ? (opts.scanBody || '') : (opts.enrichBody || '');
-            window.dispatchEvent(new CustomEvent('processing-open', { detail: { title, body } }));
+            if (opts.pending || opts.enrich) {
+                const title = opts.scanTitle || '';
+                const body = opts.pending ? (opts.scanBody || '') : (opts.enrichBody || '');
+                window.dispatchEvent(new CustomEvent('processing-open', { detail: { title, body } }));
 
-            if (opts.pending) {
-                this.poll();
+                if (opts.pending) {
+                    this.poll();
+                    return;
+                }
+                this.enrich();
                 return;
             }
-            if (opts.enrich) {
-                this.enrich();
+
+            if (opts.providersPending) {
+                this.poll();
             }
         },
         poll() {
             this.timer = window.setInterval(() => {
                 window.axios.get(opts.statusUrl).then((response) => {
-                    if (response.data.status !== 'pending') {
+                    const data = response.data || {};
+                    const paBusy = ['pending', 'processing'].includes(data.publicaml_status);
+                    const checkDone = !opts.pending || data.status !== 'pending';
+                    if (checkDone && (!opts.providersPending || !paBusy)) {
                         window.location.reload();
                     }
                 });
