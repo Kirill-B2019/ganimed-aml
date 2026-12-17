@@ -11,6 +11,13 @@ document.addEventListener('alpine:init', () => {
         title: '',
         body: '',
         errorBody: '',
+        showWaitTimer: false,
+        formattedElapsed: '0:00',
+        delayed: false,
+        waitStatus: null,
+        queueDelayedText: '',
+        processingDelayedText: '',
+        waitTimer: null,
         init() {
             const root = this.$el;
             this.title = root.dataset.processingTitle || '';
@@ -22,6 +29,7 @@ document.addEventListener('alpine:init', () => {
                 this.title = detail.title || root.dataset.processingTitle || this.title;
                 this.body = detail.body || root.dataset.processingBody || this.body;
                 this.canClose = detail.canClose === true;
+                this.startWaitTimer(detail);
                 this.show();
             });
             window.addEventListener('processing-error', (event) => {
@@ -65,6 +73,27 @@ document.addEventListener('alpine:init', () => {
             this.canClose = false;
             document.documentElement.classList.remove('overflow-hidden');
         },
+        startWaitTimer(detail) {
+            window.clearInterval(this.waitTimer);
+            this.showWaitTimer = Number.isFinite(Number(detail.waitStartedAt)) && Number(detail.waitStartedAt) > 0;
+            if (!this.showWaitTimer) {
+                return;
+            }
+
+            this.waitStatus = detail.waitStatus;
+            this.queueDelayedText = detail.queueDelayedText || '';
+            this.processingDelayedText = detail.processingDelayedText || '';
+            const update = () => {
+                const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - Number(detail.waitStartedAt));
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                this.formattedElapsed = `${minutes}:${String(seconds).padStart(2, '0')}`;
+                this.delayed = elapsed >= 300;
+            };
+
+            update();
+            this.waitTimer = window.setInterval(update, 1000);
+        },
         retry(url, body) {
             this.body = body || this.body;
             this.show();
@@ -88,7 +117,17 @@ document.addEventListener('alpine:init', () => {
             if (opts.pending || opts.enrich) {
                 const title = opts.scanTitle || '';
                 const body = opts.pending ? (opts.scanBody || '') : (opts.enrichBody || '');
-                window.dispatchEvent(new CustomEvent('processing-open', { detail: { title, body } }));
+                window.dispatchEvent(new CustomEvent('processing-open', {
+                    detail: {
+                        title,
+                        body,
+                        canClose: opts.pending && opts.providersPending,
+                        waitStartedAt: opts.pending && opts.providersPending ? opts.providerWaitStartedAt : null,
+                        waitStatus: opts.providerStatus,
+                        queueDelayedText: opts.queueDelayedText,
+                        processingDelayedText: opts.processingDelayedText,
+                    },
+                }));
 
                 if (opts.pending) {
                     this.poll();
@@ -104,6 +143,10 @@ document.addEventListener('alpine:init', () => {
                         title: opts.scanTitle || '',
                         body: opts.providerBody || opts.scanBody || '',
                         canClose: true,
+                        waitStartedAt: opts.providerWaitStartedAt,
+                        waitStatus: opts.providerStatus,
+                        queueDelayedText: opts.queueDelayedText,
+                        processingDelayedText: opts.processingDelayedText,
                     },
                 }));
                 this.poll();
@@ -131,6 +174,25 @@ document.addEventListener('alpine:init', () => {
                         },
                     }));
 
+                });
+            }, 4000);
+        },
+        enrich() {
+            window.axios.post(opts.enrichUrl)
+                .then((response) => {
+                    if (response.data?.ok === false) {
+                        throw new Error(response.data.error || 'Request failed');
+                    }
+                    window.location.reload();
+                })
+                .catch(() => {
+                    window.dispatchEvent(new CustomEvent('processing-error', {
+                        detail: {
+                            title: opts.scanTitle || '',
+                            body: opts.networkErrorBody || '',
+                        },
+                    }));
+
                     Alpine.data('providerWaitTimer', (opts) => ({
                         status: opts.status,
                         elapsed: 0,
@@ -150,24 +212,6 @@ document.addEventListener('alpine:init', () => {
                         },
                         destroy() {
                             window.clearInterval(this.timer);
-                        },
-                    }));
-                });
-            }, 4000);
-        },
-        enrich() {
-            window.axios.post(opts.enrichUrl)
-                .then((response) => {
-                    if (response.data?.ok === false) {
-                        throw new Error(response.data.error || 'Request failed');
-                    }
-                    window.location.reload();
-                })
-                .catch(() => {
-                    window.dispatchEvent(new CustomEvent('processing-error', {
-                        detail: {
-                            title: opts.scanTitle || '',
-                            body: opts.networkErrorBody || '',
                         },
                     }));
                 });
