@@ -63,3 +63,39 @@ vendor/bin/pint
 - `QUEUE_CONNECTION=database`
 - systemd: `deploy/aml-queue.service` + `deploy/aml-scheduler.timer`
 - Не коммитить `.env`
+
+### Хостинг без systemd: cron для очереди и планировщика
+
+Для shared-хостинга, где нельзя оставить `queue:work` запущенным в терминале,
+Laravel Scheduler запускает обработчик очереди раз в минуту и завершается после
+обработки доступных заданий. Параллельные запуски Scheduler не создают несколько
+таких worker-процессов одновременно. Эта настройка также запускает ежедневные
+задания приложения.
+
+1. Проверьте абсолютные пути в панели хостинга или командами `pwd` и
+   `command -v php8.2`. Обычно проект находится в `/home/USER/aml.gnd-net.com`.
+2. Убедитесь, что в `.env` задано `QUEUE_CONNECTION=database`, затем один раз
+   выполните миграции: `php8.2 artisan migrate --force`.
+3. Добавьте cron-задание (в `crontab -e` или разделе Cron Jobs хостинга), заменив
+   путь к проекту и PHP на значения своего сервера:
+
+   ```cron
+   * * * * * cd /home/USER/aml.gnd-net.com && /usr/bin/php8.2 artisan schedule:run >> /dev/null 2>&1
+   ```
+
+4. Не запускайте одновременно отдельный постоянный worker из systemd/Supervisor,
+   если используете этот cron-режим. Для VDS предпочтительнее постоянный worker
+   из `deploy/aml-queue.service`; cron для `schedule:run` всё равно нужен для
+   расписания приложения, если не используется `deploy/aml-scheduler.timer`.
+
+Проверка из консоли:
+
+```bash
+php8.2 artisan schedule:list
+php8.2 artisan queue:failed
+```
+
+Cron с `schedule:run` должен работать каждую минуту. Для проверки можно временно
+направить вывод команды в файл в каталоге `storage/logs`, затем вернуть
+`/dev/null`. Не запускайте `queue:work` вручную в интерактивном терминале как
+постоянный способ: он остановится при завершении сессии.
