@@ -29,6 +29,24 @@
                 <x-report-stat :label="__('aml.stats_pending')" :href="route('checks.index', ['status' => 'pending'])">{{ $stats['pending'] }}</x-report-stat>
             </div>
 
+            @if ($goplusUsage)
+                <x-report-section :title="__('aml.goplus_api')">
+                    <div class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                        <div>
+                            <span class="text-muted">{{ __('aml.goplus_calls_today') }}:</span>
+                            <span class="font-semibold text-mist">{{ $goplusUsage['calls'] }}</span>
+                            @if ($goplusUsage['budget'] > 0)
+                                <span class="text-muted">/ {{ $goplusUsage['budget'] }}</span>
+                            @endif
+                        </div>
+                        <div>
+                            <span class="text-muted">{{ __('aml.goplus_resets_at') }}:</span>
+                            <span class="font-semibold text-mist">{{ \App\Support\MskTime::format($goplusUsage['resets_at']) ?? '—' }}</span>
+                        </div>
+                    </div>
+                </x-report-section>
+            @endif
+
             <x-report-section :title="__('aml.queue_review')">
                 @if ($queue->isEmpty())
                     <p class="text-sm text-muted">{{ __('aml.no_checks') }}</p>

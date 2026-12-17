@@ -8,6 +8,7 @@ use App\Enums\CheckVerdict;
 use App\Models\Check;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -39,10 +40,20 @@ class DashboardController extends Controller
             ->limit(12)
             ->get();
 
+        $goplusUsage = null;
+        if ($user->is_admin) {
+            $goplusUsage = [
+                'calls' => (int) Cache::get('goplus:calls:'.now()->toDateString(), 0),
+                'budget' => (int) config('goplus.daily_call_budget', 0),
+                'resets_at' => now()->addDay()->startOfDay(),
+            ];
+        }
+
         return view('dashboard', [
             'stats' => $stats,
             'latest' => $latest,
             'queue' => $queue,
+            'goplusUsage' => $goplusUsage,
             'from' => $fromDay->toDateString(),
             'to' => $toDay->toDateString(),
         ]);
