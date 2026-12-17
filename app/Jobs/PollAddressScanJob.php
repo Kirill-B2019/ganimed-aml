@@ -16,11 +16,15 @@ class PollAddressScanJob implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 12;
+    public int $tries;
 
     public int $timeout = 60;
 
-    public function __construct(public Check $check) {}
+    public function __construct(public Check $check)
+    {
+        // GoPlus Address Scan can take ~3 minutes; 30 polls x 10s ≈ 5 min.
+        $this->tries = max(1, (int) config('goplus.scan_max_attempts', 30));
+    }
 
     public function backoff(): int
     {

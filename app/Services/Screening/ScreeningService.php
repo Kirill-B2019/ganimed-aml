@@ -46,7 +46,24 @@ class ScreeningService
      */
     public function runToken(User $user, string $contract, string $chainId, array $meta = []): Check
     {
-        return $this->runSync($user, CheckType::Token, $contract, $chainId, fn () => $this->client->tokenSecurity($chainId, $contract), $meta);
+        return $this->runSync($user, CheckType::Token, $contract, $chainId, function () use ($contract, $chainId) {
+            $result = $this->client->tokenSecurity($chainId, $contract);
+
+            // Approval Security (v1) audits the contract as an approval
+            // spender — EVM chains only, best-effort.
+            if ($this->client->supportsApprovalSecurity($chainId)) {
+                try {
+                    $approval = $this->client->approvalSecurity($chainId, $contract);
+                    if ($approval !== []) {
+                        $result['approval_security'] = $approval;
+                    }
+                } catch (Throwable) {
+                    // Token data stands alone when approval check fails.
+                }
+            }
+
+            return $result;
+        }, $meta);
     }
 
     /**
@@ -62,7 +79,16 @@ class ScreeningService
      */
     public function runDapp(User $user, string $url, array $meta = []): Check
     {
-        return $this->runSync($user, CheckType::Dapp, $url, null, fn () => $this->client->dappSecurity($url), $meta);
+        return $this->runSync($user, CheckType::Dapp, $url, null, function () use ($url) {
+            try {
+                return $this->client->dappSecurity($url);
+            } catch (GoPlusException $e) {
+                if (stripos($e->getMessage(), 'not found') !== false) {
+                    return ['not_found' => true];
+                }
+                throw $e;
+            }
+        }, $meta);
     }
 
     /**

@@ -6,8 +6,14 @@ return [
     'app_key' => trim((string) env('GOPLUS_APP_KEY')),
     'app_secret' => trim((string) env('GOPLUS_APP_SECRET')),
     'timeout' => (int) env('GOPLUS_TIMEOUT', 30),
-    'scan_max_attempts' => (int) env('GOPLUS_SCAN_MAX_ATTEMPTS', 12),
+    'scan_max_attempts' => (int) env('GOPLUS_SCAN_MAX_ATTEMPTS', 30),
     'scan_poll_seconds' => (int) env('GOPLUS_SCAN_POLL_SECONDS', 10),
+
+    // Free plan: 30K CU/day. 0 disables the daily call budget warning.
+    'daily_call_budget' => (int) env('GOPLUS_DAILY_CALL_BUDGET', 0),
+
+    // EVM chains covered by the Approval Security API (v1).
+    'approval_chains' => ['1', '56', '66', '128', '137', '250', '42161', '43114'],
 
     // Wallet networks accepted by the screening forms. Internal chain_id
     // matches the GoPlus address_security chain identifier; PublicAML

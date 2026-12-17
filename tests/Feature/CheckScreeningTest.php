@@ -497,6 +497,86 @@ class CheckScreeningTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
     }
 
+    public function test_dapp_not_found_completes_as_review(): void
+    {
+        Http::fake([
+            'https://api.gopluslabs.io/api/v1/dapp_security*' => Http::response([
+                'code' => 0,
+                'message' => 'DAPP not found!',
+            ]),
+        ]);
+
+        $user = User::factory()->create();
+        $check = app(\App\Services\Screening\ScreeningService::class)->runDapp(
+            $user,
+            'https://unknown-dapp.example',
+        );
+
+        $this->assertSame(CheckStatus::Completed, $check->status);
+        $this->assertSame(CheckVerdict::Review, $check->verdict);
+        $this->assertContains('dapp_not_found', array_column($check->flags, 'key'));
+    }
+
+    public function test_token_check_merges_approval_security_on_evm(): void
+    {
+        Http::fake([
+            'https://api.gopluslabs.io/api/v1/token_security/*' => Http::response([
+                'code' => 1,
+                'message' => 'ok',
+                'result' => [
+                    '0xabc' => ['is_honeypot' => '0', 'is_mintable' => '0'],
+                ],
+            ]),
+            'https://api.gopluslabs.io/api/v1/approval_security/*' => Http::response([
+                'code' => 1,
+                'message' => 'ok',
+                'result' => [
+                    '0xabc' => [
+                        'trust_list' => '1',
+                        'risky_approval' => ['value' => '1', 'risk' => 'can drain'],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $user = User::factory()->create();
+        $check = app(\App\Services\Screening\ScreeningService::class)->runToken(
+            $user,
+            '0xabc',
+            '1',
+        );
+
+        $this->assertSame(CheckStatus::Completed, $check->status);
+        $this->assertSame(CheckVerdict::Review, $check->verdict);
+        $keys = array_column($check->flags, 'key');
+        $this->assertContains('risky_approval', $keys);
+        $this->assertContains('approval_trust_list', $keys);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/v1/approval_security/1'));
+    }
+
+    public function test_token_check_skips_approval_security_on_tron(): void
+    {
+        Http::fake([
+            'https://api.gopluslabs.io/api/v1/token_security/*' => Http::response([
+                'code' => 1,
+                'message' => 'ok',
+                'result' => [
+                    'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' => ['is_honeypot' => '0'],
+                ],
+            ]),
+            'https://apilist.tronscanapi.com/api/contract*' => Http::response(['data' => []], 200),
+        ]);
+
+        $user = User::factory()->create();
+        app(\App\Services\Screening\ScreeningService::class)->runToken(
+            $user,
+            'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+            'tron',
+        );
+
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/v1/approval_security/'));
+    }
+
     private function fakeGoPlus(): void
     {
         Http::fake([

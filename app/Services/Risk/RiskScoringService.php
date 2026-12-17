@@ -44,6 +44,17 @@ class RiskScoringService
         'fake_standard_interface',
     ];
 
+    /**
+     * Scan axes that mostly reflect airdropped/spam tokens rather than
+     * real risk — shown as info, excluded from block/review totals.
+     *
+     * @var list<string>
+     */
+    private array $scanInfoAxes = [
+        'token_attention',
+        'nft_attention',
+    ];
+
     /** @var list<string> */
     private array $tokenBlockFlags = [
         'is_honeypot',
@@ -107,6 +118,9 @@ class RiskScoringService
      */
     private function scoreToken(array $result): array
     {
+        $approval = $result['approval_security'] ?? null;
+        unset($result['approval_security']);
+
         $token = $this->firstTokenPayload($result);
 
         $flags = [];
@@ -141,7 +155,62 @@ class RiskScoringService
             }
         }
 
+        [$approvalBlock, $approvalReview, $approvalFlags] = $this->scoreApprovalSecurity($approval);
+        $block = $block || $approvalBlock;
+        $review = $review || $approvalReview;
+        $flags = array_merge($flags, $approvalFlags);
+
         return $this->finalize($block, $review, $flags);
+    }
+
+    /**
+     * Approval Security (v1) payload, keyed by contract address.
+     *
+     * @return array{0: bool, 1: bool, 2: list<array{key: string, value: mixed, severity: string}>}
+     */
+    private function scoreApprovalSecurity(mixed $approval): array
+    {
+        if (! is_array($approval) || $approval === []) {
+            return [false, false, []];
+        }
+
+        $data = $this->firstTokenPayload($approval);
+        $flags = [];
+        $block = false;
+        $review = false;
+
+        $malicious = $data['malicious_behavior'] ?? [];
+        if (is_array($malicious) && $malicious !== []) {
+            $block = true;
+            $flags[] = ['key' => 'approval_malicious_behavior', 'value' => $malicious, 'severity' => 'block'];
+        }
+
+        $riskyApproval = is_array($data['risky_approval'] ?? null) ? $data['risky_approval'] : [];
+        if ($this->isPositive($riskyApproval['value'] ?? null)) {
+            $review = true;
+            $flags[] = ['key' => 'risky_approval', 'value' => $riskyApproval['risk'] ?? $riskyApproval['value'], 'severity' => 'review'];
+        }
+
+        if ($this->isPositive($data['doubt_list'] ?? null)) {
+            $review = true;
+            $flags[] = ['key' => 'approval_doubt_list', 'value' => $data['doubt_list'], 'severity' => 'review'];
+        }
+
+        if (isset($data['is_open_source']) && ! $this->isPositive($data['is_open_source'])) {
+            $review = true;
+            $flags[] = ['key' => 'approval_is_open_source', 'value' => $data['is_open_source'], 'severity' => 'review'];
+        }
+
+        if ($this->isPositive($data['is_proxy'] ?? null)) {
+            $review = true;
+            $flags[] = ['key' => 'approval_is_proxy', 'value' => $data['is_proxy'], 'severity' => 'review'];
+        }
+
+        if ($this->isPositive($data['trust_list'] ?? null)) {
+            $flags[] = ['key' => 'approval_trust_list', 'value' => $data['trust_list'], 'severity' => 'info'];
+        }
+
+        return [$block, $review, $flags];
     }
 
     /**
@@ -168,6 +237,12 @@ class RiskScoringService
         $flags = [];
         $block = false;
         $review = false;
+
+        if ($result['not_found'] ?? false) {
+            $flags[] = ['key' => 'dapp_not_found', 'value' => true, 'severity' => 'review'];
+
+            return $this->finalize(false, true, $flags);
+        }
 
         if (($result['trust_list'] ?? null) === '1' || ($result['trust_list'] ?? null) === 1) {
             $flags[] = ['key' => 'trust_list', 'value' => $result['trust_list'], 'severity' => 'clear'];
@@ -225,6 +300,14 @@ class RiskScoringService
             }
             $num = (int) $value['risk_num'];
             if ($num <= 0) {
+                continue;
+            }
+            if (in_array((string) $key, $this->scanInfoAxes, true)) {
+                $flags[] = [
+                    'key' => (string) $key,
+                    'value' => $num,
+                    'severity' => 'info',
+                ];
                 continue;
             }
             $total += $num;

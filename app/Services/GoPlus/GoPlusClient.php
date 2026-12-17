@@ -7,6 +7,7 @@ use App\Support\TronAddress;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class GoPlusClient
 {
@@ -36,6 +37,22 @@ class GoPlusClient
     public function phishingSite(string $url): array
     {
         return $this->get('/api/v1/phishing_site', ['url' => $url]);
+    }
+
+    /**
+     * Approval Security API (v1): audits a contract as an approval spender.
+     * EVM chains only — see config('goplus.approval_chains').
+     */
+    public function approvalSecurity(string $chainId, string $contract): array
+    {
+        return $this->get('/api/v1/approval_security/'.$chainId, [
+            'contract_addresses' => $contract,
+        ]);
+    }
+
+    public function supportsApprovalSecurity(string $chainId): bool
+    {
+        return in_array($chainId, (array) config('goplus.approval_chains', []), true);
     }
 
     public function dappSecurity(string $url): array
@@ -109,6 +126,7 @@ class GoPlusClient
      */
     private function get(string $path, array $query = [], bool $withToken = false): array
     {
+        $this->trackUsage();
         $payload = $this->http($withToken)
             ->get($path, $query)
             ->throw()
@@ -167,6 +185,25 @@ class GoPlusClient
         }
 
         return $request;
+    }
+
+    /**
+     * Count GoPlus API calls per day and warn once when the configured
+     * daily budget is exceeded (Free plan: 30K CU/day).
+     */
+    private function trackUsage(): void
+    {
+        $key = 'goplus:calls:'.now()->toDateString();
+        $count = (int) Cache::get($key, 0) + 1;
+        Cache::put($key, $count, now()->addDays(2));
+
+        $budget = (int) config('goplus.daily_call_budget', 0);
+        if ($budget > 0 && $count === $budget + 1) {
+            Log::warning('GoPlus daily call budget exceeded', [
+                'calls' => $count,
+                'budget' => $budget,
+            ]);
+        }
     }
 
     /**

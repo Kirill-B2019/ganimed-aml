@@ -24,6 +24,11 @@ class PingGoPlusCommand extends Command
         $this->line('app_key configured: '.($key !== '' ? 'yes (len='.strlen($key).')' : 'NO'));
         $this->line('app_secret configured: '.($secret !== '' ? 'yes (len='.strlen($secret).')' : 'NO'));
 
+        $callsKey = 'goplus:calls:'.now()->toDateString();
+        $calls = (int) Cache::get($callsKey, 0);
+        $budget = (int) config('goplus.daily_call_budget', 0);
+        $this->line('api calls today: '.$calls.($budget > 0 ? ' / budget '.$budget : ' (budget disabled)'));
+
         if ($key === '' || $secret === '') {
             return self::FAILURE;
         }
