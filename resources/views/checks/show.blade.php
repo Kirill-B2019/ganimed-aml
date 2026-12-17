@@ -73,6 +73,7 @@
                 pending: {{ $check->isPending() ? 'true' : 'false' }},
                 enrich: {{ ($needsOnchainFetch ?? false) ? 'true' : 'false' }},
                 providersPending: {{ $providersPending ? 'true' : 'false' }},
+                providerStatus: @js($publicAml['status'] ?? null),
                 statusUrl: @js(route('checks.status', $check)),
                 enrichUrl: @js(route('checks.enrich', $check)),
                 scanTitle: @js(__('aml.processing_title')),
@@ -446,8 +447,12 @@
                     <div class="space-y-4">
                         <div class="border px-4 py-3 text-sm {{ $coverageTone }}" role="status">
                             <span class="font-semibold">{{ __('aml.coverage_'.$coverageStatus) }}</span>
-                            <span class="ml-1">{{ __('aml.coverage_summary_'.$coverageStatus, ['answered' => $coverageAnswered, 'total' => $coverageTotal]) }}</span>
-                            @if (in_array($coverageStatus, ['waiting', 'incomplete'], true) && ! empty($coverage['missing']))
+                            <span class="ml-1">{{ __('aml.coverage_summary_'.$coverageStatus, [
+                                'answered' => $coverageAnswered,
+                                'total' => $coverageTotal,
+                                'missing' => implode(', ', $coverage['missing'] ?? []),
+                            ]) }}</span>
+                            @if ($coverageStatus === 'incomplete' && ! empty($coverage['missing']))
                                 <span class="mt-1 block text-xs">{{ __('aml.coverage_missing') }}: {{ implode(', ', $coverage['missing']) }}</span>
                             @endif
                         </div>

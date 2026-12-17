@@ -24,7 +24,8 @@
     $direct = isset($pa['direct_exposure']) ? (float) $pa['direct_exposure'] : null;
     $indirect = isset($pa['indirect_exposure']) ? (float) $pa['indirect_exposure'] : null;
     $exposureMax = max(1.0, (float) max($direct ?? 0, $indirect ?? 0));
-    $paIncomplete = in_array($paStatus, ['failed', 'unsupported', 'not_found', 'pending', 'processing'], true);
+    $paIncomplete = in_array($paStatus, ['failed', 'unsupported'], true);
+    $paWaitingFor = collect($providersSummary ?? [])->firstWhere('provider', 'publicaml')['waiting_for'] ?? null;
     $paProfile = is_array($pa['entity_profile'] ?? null) ? $pa['entity_profile'] : [];
     $paDesignation = is_array($pa['designation'] ?? null) ? $pa['designation'] : null;
     $paChains = is_array($pa['propagation_chains'] ?? null) ? $pa['propagation_chains'] : [];
@@ -78,7 +79,11 @@
                 <p class="-mt-2 text-[11px] leading-4 text-muted">{{ __('aml.publicaml.level_scale_note') }}</p>
             @endif
             @if (in_array($paStatus, ['pending', 'processing'], true))
-                <p class="-mt-1 text-xs text-sky">{{ __('aml.publicaml.status_processing_hint') }}</p>
+                <p class="-mt-1 text-xs text-sky">
+                    {{ __('aml.publicaml.status_'.($paStatus === 'pending' ? 'pending' : 'processing').'_hint', [
+                        'time' => $paWaitingFor ?? __('aml.publicaml.waiting_time_unknown'),
+                    ]) }}
+                </p>
             @endif
 
             <details class="rounded-lg border border-line bg-elevated/30 px-4 py-2.5 text-xs">

@@ -304,18 +304,20 @@ class CheckController extends Controller
 
         return redirect()
             ->route('checks.show', $check)
-            ->with('status', $check->isPending() ? __('aml.scan_queued') : __('aml.check_completed'));
+            ->with('status', $check->getAttribute('request_reused')
+                ? __('aml.duplicate_check_reused')
+                : ($check->isPending() ? __('aml.scan_queued') : __('aml.check_completed')));
     }
 
     private function afterStore(Check $check): RedirectResponse
     {
-        $message = $check->status === CheckStatus::Failed
-            ? __('aml.check_failed')
-            : __('aml.check_completed');
+        $message = $check->getAttribute('request_reused')
+            ? __('aml.duplicate_check_reused')
+            : ($check->status === CheckStatus::Failed ? __('aml.check_failed') : __('aml.check_completed'));
 
         return redirect()
             ->route('checks.show', $check)
-            ->with($check->status === CheckStatus::Failed ? 'error' : 'status', $message);
+            ->with($check->status === CheckStatus::Failed && ! $check->getAttribute('request_reused') ? 'error' : 'status', $message);
     }
 
     private function authorizeCheck(Request $request, Check $check): void

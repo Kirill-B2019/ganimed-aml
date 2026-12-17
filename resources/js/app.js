@@ -43,6 +43,14 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
                 form.dataset.processingBusy = 'true';
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((button) => {
+                    button.disabled = true;
+                    button.setAttribute('aria-disabled', 'true');
+                    const label = button.dataset.processingLabel;
+                    if (label && button instanceof HTMLButtonElement) {
+                        button.textContent = label;
+                    }
+                });
                 this.title = form.dataset.processingTitle || root.dataset.processingTitle || this.title;
                 this.body = form.dataset.processingBody || root.dataset.processingBody || this.body;
                 this.show();
@@ -103,6 +111,10 @@ document.addEventListener('alpine:init', () => {
                     const data = response.data || {};
                     const paBusy = ['pending', 'processing'].includes(data.publicaml_status);
                     const checkDone = !opts.pending || data.status !== 'pending';
+                    if (opts.providersPending && data.publicaml_status !== opts.providerStatus) {
+                        window.location.reload();
+                        return;
+                    }
                     if (checkDone && (!opts.providersPending || !paBusy)) {
                         window.location.reload();
                     }

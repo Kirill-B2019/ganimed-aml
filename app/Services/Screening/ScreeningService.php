@@ -19,6 +19,7 @@ use App\Services\Onchain\OnchainEnrichmentService;
 use App\Services\PublicAml\PublicAmlService;
 use App\Services\Risk\ProviderAggregationService;
 use App\Services\Risk\RiskScoringService;
+use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 class ScreeningService
@@ -134,16 +135,10 @@ class ScreeningService
             return $this->runScanFallback($user, $address, $chainId, null, $meta);
         }
 
-        $check = Check::query()->create([
-            'user_id' => $user->id,
-            'type' => CheckType::Scan,
-            'subject' => $address,
-            'chain_id' => $chainId,
-            'status' => CheckStatus::Pending,
-            'locale' => app()->getLocale(),
-            'previous_check_id' => $meta['previous_check_id'] ?? null,
-            'case_id' => $meta['case_id'] ?? null,
-        ]);
+        [$check, $reused] = $this->createOrReuseActiveCheck($user, CheckType::Scan, $address, $chainId, $meta);
+        if ($reused) {
+            return $check;
+        }
 
         PollAddressScanJob::dispatch($check);
 
@@ -189,16 +184,12 @@ class ScreeningService
      */
     public function runScanFallback(User $user, string $address, string $chainId, ?Check $check = null, array $meta = []): Check
     {
-        $check ??= Check::query()->create([
-            'user_id' => $user->id,
-            'type' => CheckType::Scan,
-            'subject' => $address,
-            'chain_id' => $chainId,
-            'status' => CheckStatus::Pending,
-            'locale' => app()->getLocale(),
-            'previous_check_id' => $meta['previous_check_id'] ?? null,
-            'case_id' => $meta['case_id'] ?? null,
-        ]);
+        if ($check === null) {
+            [$check, $reused] = $this->createOrReuseActiveCheck($user, CheckType::Scan, $address, $chainId, $meta);
+            if ($reused) {
+                return $check;
+            }
+        }
 
         try {
             $result = $this->fallbackPayload(
@@ -225,7 +216,11 @@ class ScreeningService
 
                 return $check->refresh();
             }
-            $this->fail($check, $e->getMessage());
+            $check->update([
+                'status' => CheckStatus::Failed,
+                'error_message' => $e->getMessage(),
+            ]);
+            $this->notify($check->refresh(), 'check.failed');
         }
 
         return $check->refresh();
@@ -282,16 +277,10 @@ class ScreeningService
      */
     private function runSync(User $user, CheckType $type, string $subject, ?string $chainId, callable $resolver, array $meta = []): Check
     {
-        $check = Check::query()->create([
-            'user_id' => $user->id,
-            'type' => $type,
-            'subject' => $subject,
-            'chain_id' => $chainId,
-            'status' => CheckStatus::Pending,
-            'locale' => app()->getLocale(),
-            'previous_check_id' => $meta['previous_check_id'] ?? null,
-            'case_id' => $meta['case_id'] ?? null,
-        ]);
+        [$check, $reused] = $this->createOrReuseActiveCheck($user, $type, $subject, $chainId, $meta);
+        if ($reused) {
+            return $check;
+        }
 
         try {
             $result = $resolver();
@@ -347,16 +336,10 @@ class ScreeningService
      */
     private function runProviderOnly(User $user, CheckType $type, string $subject, ?string $chainId, array $meta = []): Check
     {
-        $check = Check::query()->create([
-            'user_id' => $user->id,
-            'type' => $type,
-            'subject' => $subject,
-            'chain_id' => $chainId,
-            'status' => CheckStatus::Pending,
-            'locale' => app()->getLocale(),
-            'previous_check_id' => $meta['previous_check_id'] ?? null,
-            'case_id' => $meta['case_id'] ?? null,
-        ]);
+        [$check, $reused] = $this->createOrReuseActiveCheck($user, $type, $subject, $chainId, $meta);
+        if ($reused) {
+            return $check;
+        }
 
         $this->recordGoPlusResult($check, 'unsupported', null, 'GoPlus does not support this chain.');
         $this->dispatchPublicAml($check);
@@ -407,6 +390,81 @@ class ScreeningService
             'error' => $error,
             'checked_at' => now(),
         ])->save();
+    }
+
+    /**
+     * Reuse an in-flight identical request; explicit reruns remain separate checks.
+     *
+     * @param  array<string, mixed>  $meta
+     * @return array{Check, bool}
+     */
+    private function createOrReuseActiveCheck(User $user, CheckType $type, string $subject, ?string $chainId, array $meta): array
+    {
+        $attributes = [
+            'user_id' => $user->id,
+            'type' => $type,
+            'subject' => $subject,
+            'chain_id' => $chainId,
+            'status' => CheckStatus::Pending,
+            'locale' => app()->getLocale(),
+            'previous_check_id' => $meta['previous_check_id'] ?? null,
+            'case_id' => $meta['case_id'] ?? null,
+        ];
+
+        if (! empty($attributes['previous_check_id'])) {
+            return [Check::query()->create($attributes), false];
+        }
+
+        $identitySubject = in_array($type, [CheckType::Address, CheckType::Scan, CheckType::Token], true)
+            ? mb_strtolower(trim($subject))
+            : trim($subject);
+        $identity = hash('sha256', implode("\0", [
+            $user->id,
+            $type->value,
+            $identitySubject,
+            strtolower((string) $chainId),
+            (string) ($attributes['case_id'] ?? ''),
+        ]));
+
+        return Cache::lock('screening-active-'.$identity, 15)->block(5, function () use ($attributes, $identitySubject, $type): array {
+            $active = Check::query()
+                ->where('user_id', $attributes['user_id'])
+                ->where('type', $type->value)
+                ->where(function ($query) use ($identitySubject, $type) {
+                    if (in_array($type, [CheckType::Address, CheckType::Scan, CheckType::Token], true)) {
+                        $query->whereRaw('LOWER(subject) = ?', [$identitySubject]);
+                    } else {
+                        $query->where('subject', $identitySubject);
+                    }
+                })
+                ->when(
+                    $attributes['chain_id'] === null,
+                    fn ($query) => $query->whereNull('chain_id'),
+                    fn ($query) => $query->where('chain_id', $attributes['chain_id']),
+                )
+                ->when(
+                    $attributes['case_id'] === null,
+                    fn ($query) => $query->whereNull('case_id'),
+                    fn ($query) => $query->where('case_id', $attributes['case_id']),
+                )
+                ->where(function ($query) {
+                    $query->where('status', CheckStatus::Pending->value)
+                        ->orWhereHas('providerResults', fn ($results) => $results->whereIn('status', [
+                            CheckProviderResult::STATUS_PENDING,
+                            CheckProviderResult::STATUS_PROCESSING,
+                        ]));
+                })
+                ->latest('id')
+                ->first();
+
+            if ($active) {
+                $active->setAttribute('request_reused', true);
+
+                return [$active, true];
+            }
+
+            return [Check::query()->create($attributes), false];
+        });
     }
 
     private function notify(Check $check, string $event): Check

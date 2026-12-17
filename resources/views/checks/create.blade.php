@@ -29,6 +29,7 @@
             </div>
 
             <p class="mt-4 text-sm leading-6 text-muted">{{ __($tabs[$tab]['hint'] ?? $tabs['address']['hint']) }}</p>
+            <p class="mt-2 text-xs leading-5 text-muted">{{ __('aml.duplicate_check_hint') }}</p>
 
             <div class="mt-5 max-w-xl ui-panel">
                 @if ($tab === 'address')
@@ -68,7 +69,7 @@
                             </select>
                             <p class="mt-1 text-xs text-muted">{{ __('aml.chain_hint') }}</p>
                         </div>
-                        <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
+                        <x-primary-button data-processing-label="{{ __('aml.processing_submitted') }}">{{ __('aml.run_check') }}</x-primary-button>
                     </form>
                 @elseif ($tab === 'token')
                     <form method="POST" action="{{ route('checks.token') }}" class="space-y-4" data-processing>
@@ -87,7 +88,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
+                        <x-primary-button data-processing-label="{{ __('aml.processing_submitted') }}">{{ __('aml.run_check') }}</x-primary-button>
                     </form>
                 @else
                     <form method="POST" action="{{ $tab === 'phishing' ? route('checks.phishing') : route('checks.dapp') }}" class="space-y-4" data-processing>
@@ -98,7 +99,7 @@
                             <x-input-error class="mt-2" :messages="$errors->get('url')" />
                         </div>
                         @include('checks.partials.case-select')
-                        <x-primary-button>{{ __('aml.run_check') }}</x-primary-button>
+                        <x-primary-button data-processing-label="{{ __('aml.processing_submitted') }}">{{ __('aml.run_check') }}</x-primary-button>
                     </form>
                 @endif
             </div>

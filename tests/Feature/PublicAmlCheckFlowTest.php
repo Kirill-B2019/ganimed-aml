@@ -149,6 +149,29 @@ class PublicAmlCheckFlowTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'intelapi.publicaml.org/v2/enrich'));
     }
 
+    public function test_repeated_submission_reuses_existing_check_while_publicaml_is_queued(): void
+    {
+        $this->fakeGoPlusClear();
+        Queue::fake();
+        $user = User::factory()->create();
+        $payload = [
+            'address' => self::TRON_ADDRESS,
+            'chain_id' => 'tron',
+        ];
+
+        $first = $this->actingAs($user)->post('/checks/address', $payload);
+        $second = $this->post('/checks/address', $payload);
+
+        $this->assertSame($first->headers->get('Location'), $second->headers->get('Location'));
+        $second->assertSessionHas('status', __('aml.duplicate_check_reused'));
+        $this->assertSame(1, Check::query()->where('user_id', $user->id)->where('subject', self::TRON_ADDRESS)->count());
+        Queue::assertPushed(ProcessPublicAmlCheck::class, 1);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/v1/address_security/'));
+        $addressSecurityRequests = Http::recorded()
+            ->filter(fn ($recorded) => str_contains($recorded[0]->url(), '/api/v1/address_security/'));
+        $this->assertCount(1, $addressSecurityRequests);
+    }
+
     public function test_rerun_forces_a_fresh_publicaml_request_instead_of_reusing_previous_result(): void
     {
         $this->fakeGoPlusClear($this->publicAmlResponse('HIGH', 80));
