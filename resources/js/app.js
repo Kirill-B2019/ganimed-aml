@@ -7,28 +7,44 @@ window.Alpine = Alpine;
 document.addEventListener('alpine:init', () => {
     Alpine.data('processingGate', () => ({
         open: false,
+        canClose: false,
         title: '',
         body: '',
+        errorBody: '',
         init() {
             const root = this.$el;
             this.title = root.dataset.processingTitle || '';
             this.body = root.dataset.processingBody || '';
+            this.errorBody = root.dataset.processingError || '';
 
             window.addEventListener('processing-open', (event) => {
                 const detail = event.detail || {};
                 this.title = detail.title || root.dataset.processingTitle || this.title;
                 this.body = detail.body || root.dataset.processingBody || this.body;
+                this.canClose = false;
+                this.show();
+            });
+            window.addEventListener('processing-error', (event) => {
+                const detail = event.detail || {};
+                this.title = detail.title || root.dataset.processingTitle || this.title;
+                this.body = detail.body || '';
+                this.canClose = true;
                 this.show();
             });
             window.addEventListener('processing-close', () => this.hide());
 
             window.addEventListener('submit', (event) => {
                 const form = event.target;
-                if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-processing')) {
+                if (!(form instanceof HTMLFormElement) || form.hasAttribute('data-no-processing')) {
                     return;
                 }
-                this.title = root.dataset.processingTitle || this.title;
-                this.body = root.dataset.processingBody || this.body;
+                if (form.dataset.processingBusy === 'true') {
+                    event.preventDefault();
+                    return;
+                }
+                form.dataset.processingBusy = 'true';
+                this.title = form.dataset.processingTitle || root.dataset.processingTitle || this.title;
+                this.body = form.dataset.processingBody || root.dataset.processingBody || this.body;
                 this.show();
             }, true);
         },
@@ -38,12 +54,24 @@ document.addEventListener('alpine:init', () => {
         },
         hide() {
             this.open = false;
+            this.canClose = false;
             document.documentElement.classList.remove('overflow-hidden');
         },
         retry(url, body) {
             this.body = body || this.body;
             this.show();
-            window.axios.post(url).finally(() => window.location.reload());
+            window.axios.post(url)
+                .then((response) => {
+                    if (response.data?.ok === false) {
+                        throw new Error(response.data.error || 'Request failed');
+                    }
+                    window.location.reload();
+                })
+                .catch(() => {
+                    window.dispatchEvent(new CustomEvent('processing-error', {
+                        detail: { body: this.errorBody },
+                    }));
+                });
         },
     }));
 
@@ -63,6 +91,9 @@ document.addEventListener('alpine:init', () => {
             }
 
             if (opts.providersPending) {
+                window.dispatchEvent(new CustomEvent('processing-open', {
+                    detail: { title: opts.scanTitle || '', body: opts.providerBody || opts.scanBody || '' },
+                }));
                 this.poll();
             }
         },
@@ -75,13 +106,33 @@ document.addEventListener('alpine:init', () => {
                     if (checkDone && (!opts.providersPending || !paBusy)) {
                         window.location.reload();
                     }
+                }).catch(() => {
+                    window.clearInterval(this.timer);
+                    window.dispatchEvent(new CustomEvent('processing-error', {
+                        detail: {
+                            title: opts.scanTitle || '',
+                            body: opts.networkErrorBody || '',
+                        },
+                    }));
                 });
             }, 4000);
         },
         enrich() {
-            window.axios.post(opts.enrichUrl).finally(() => {
-                window.location.reload();
-            });
+            window.axios.post(opts.enrichUrl)
+                .then((response) => {
+                    if (response.data?.ok === false) {
+                        throw new Error(response.data.error || 'Request failed');
+                    }
+                    window.location.reload();
+                })
+                .catch(() => {
+                    window.dispatchEvent(new CustomEvent('processing-error', {
+                        detail: {
+                            title: opts.scanTitle || '',
+                            body: opts.networkErrorBody || '',
+                        },
+                    }));
+                });
         },
         destroy() {
             if (this.timer) {

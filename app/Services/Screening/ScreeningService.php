@@ -17,6 +17,7 @@ use App\Services\GoPlus\GoPlusClient;
 use App\Services\GoPlus\GoPlusException;
 use App\Services\Onchain\OnchainEnrichmentService;
 use App\Services\PublicAml\PublicAmlService;
+use App\Services\Risk\ProviderAggregationService;
 use App\Services\Risk\RiskScoringService;
 use Throwable;
 
@@ -27,7 +28,36 @@ class ScreeningService
         private RiskScoringService $scoring,
         private OnchainEnrichmentService $enrichment,
         private PublicAmlService $publicAml,
+        private ProviderAggregationService $aggregation,
     ) {}
+
+    public function retryGoPlusAddress(Check $check): CheckProviderResult
+    {
+        if ($check->type !== CheckType::Address) {
+            throw new \InvalidArgumentException('GoPlus address retry only supports address checks.');
+        }
+
+        try {
+            $result = $this->client->addressSecurity($check->subject, $check->chain_id);
+            $scored = $this->scoring->score(CheckType::Address, $result);
+            $check->update([
+                'status' => CheckStatus::Completed,
+                'verdict' => $scored['verdict'],
+                'risk_score' => $scored['score'],
+                'flags' => $scored['flags'],
+                'raw_response' => $result,
+                'error_message' => null,
+            ]);
+            $this->recordGoPlusResult($check, CheckProviderResult::STATUS_COMPLETED, $scored);
+            $this->aggregation->recompute($check->refresh());
+        } catch (Throwable $e) {
+            report($e);
+            $this->recordGoPlusResult($check, CheckProviderResult::STATUS_FAILED, null, $e->getMessage());
+        }
+
+        return $check->refresh()->providerResult(CheckProviderResult::PROVIDER_GOPLUS)
+            ?? throw new \LogicException('GoPlus retry did not persist its provider result.');
+    }
 
     /**
      * @param  array<string, mixed>  $meta
@@ -342,7 +372,20 @@ class ScreeningService
     private function dispatchPublicAml(Check $check): void
     {
         if ($this->canDeferToPublicAml($check)) {
-            ProcessPublicAmlCheck::dispatch($check->id);
+            $result = $check->providerResult(CheckProviderResult::PROVIDER_PUBLICAML)
+                ?? new CheckProviderResult([
+                    'check_id' => $check->id,
+                    'provider' => CheckProviderResult::PROVIDER_PUBLICAML,
+                ]);
+            if (! $result->exists) {
+                $result->fill([
+                    'status' => CheckProviderResult::STATUS_PENDING,
+                    'error' => null,
+                    'checked_at' => null,
+                ])->save();
+            }
+
+            ProcessPublicAmlCheck::dispatch($check->id, $check->previous_check_id !== null);
         }
     }
 

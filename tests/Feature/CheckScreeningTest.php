@@ -9,6 +9,7 @@ use App\Enums\CheckVerdict;
 use App\Jobs\ExpandWalletGraphJob;
 use App\Jobs\PollAddressScanJob;
 use App\Models\Check;
+use App\Models\CheckProviderResult;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -144,6 +145,88 @@ class CheckScreeningTest extends TestCase
             ->assertDontSee('Tcompletedwallet');
     }
 
+    public function test_history_can_filter_by_chain_score_and_provider_coverage(): void
+    {
+        $user = User::factory()->create();
+        $complete = Check::factory()->create([
+            'user_id' => $user->id,
+            'subject' => 'Tcompletewallet00000000000000000000001',
+            'chain_id' => 'tron',
+            'risk_score' => 20,
+        ]);
+        CheckProviderResult::create([
+            'check_id' => $complete->id,
+            'provider' => CheckProviderResult::PROVIDER_PUBLICAML,
+            'status' => CheckProviderResult::STATUS_COMPLETED,
+        ]);
+
+        $incomplete = Check::factory()->create([
+            'user_id' => $user->id,
+            'subject' => 'Tpartialwallet000000000000000000000001',
+            'chain_id' => '1',
+            'risk_score' => 80,
+        ]);
+        CheckProviderResult::create([
+            'check_id' => $incomplete->id,
+            'provider' => CheckProviderResult::PROVIDER_GOPLUS,
+            'status' => CheckProviderResult::STATUS_FAILED,
+        ]);
+
+        Check::factory()->create([
+            'user_id' => $user->id,
+            'subject' => 'Tunknownwallet000000000000000000000001',
+            'chain_id' => 'unmapped',
+            'risk_score' => 5,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/checks?chain=1&score_min=70&coverage=incomplete')
+            ->assertOk()
+            ->assertSee('Tpartialwallet')
+            ->assertDontSee('Tcompletewallet')
+            ->assertDontSee('Tunknownwallet');
+
+        $this->actingAs($user)
+            ->get('/checks?coverage=unknown')
+            ->assertOk()
+            ->assertSee('Tunknownwallet')
+            ->assertDontSee('Tcompletewallet')
+            ->assertDontSee('Tpartialwallet');
+    }
+
+    public function test_report_shows_provider_status_and_unknown_coverage(): void
+    {
+        $user = User::factory()->create();
+        $check = Check::factory()->create([
+            'user_id' => $user->id,
+            'status' => CheckStatus::Completed,
+            'subject' => 'Tproviderwallet00000000000000000000001',
+            'chain_id' => 'unmapped',
+        ]);
+        CheckProviderResult::create([
+            'check_id' => $check->id,
+            'provider' => CheckProviderResult::PROVIDER_PUBLICAML,
+            'status' => CheckProviderResult::STATUS_COMPLETED,
+            'risk_score' => 12,
+            'checked_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('checks.show', $check))
+            ->assertOk()
+            ->assertSee(__('aml.publicaml.providers_title'), false)
+            ->assertSee(__('aml.publicaml.provider_publicaml'), false)
+            ->assertSee(__('aml.publicaml.status_completed'), false);
+
+        $check->providerResults()->delete();
+
+        $this->actingAs($user)
+            ->get(route('checks.show', $check))
+            ->assertOk()
+            ->assertSee(__('aml.coverage_unknown'), false)
+            ->assertSee(__('aml.coverage_summary_unknown'), false);
+    }
+
     public function test_dashboard_and_create_form_are_usable(): void
     {
         $user = User::factory()->create();
@@ -163,6 +246,86 @@ class CheckScreeningTest extends TestCase
             ->assertSee(__('aml.processing_title'), false)
             ->assertSee(__('aml.deep_window'), false)
             ->assertDontSee(__('aml.tab_scan'), false);
+    }
+
+    public function test_dashboard_shows_provider_waits_and_errors_for_current_user(): void
+    {
+        $user = User::factory()->create();
+        $waiting = Check::factory()->create([
+            'user_id' => $user->id,
+            'subject' => 'Tproviderwaiting0000000000000000000001',
+            'chain_id' => 'tron',
+        ]);
+        CheckProviderResult::create([
+            'check_id' => $waiting->id,
+            'provider' => CheckProviderResult::PROVIDER_PUBLICAML,
+            'status' => CheckProviderResult::STATUS_PROCESSING,
+            'created_at' => now()->subMinutes(8),
+            'updated_at' => now()->subMinutes(8),
+        ]);
+        $failed = Check::factory()->create([
+            'user_id' => $user->id,
+            'subject' => 'Tproviderfailed00000000000000000000001',
+            'chain_id' => 'tron',
+        ]);
+        CheckProviderResult::create([
+            'check_id' => $failed->id,
+            'provider' => CheckProviderResult::PROVIDER_GOPLUS,
+            'status' => CheckProviderResult::STATUS_FAILED,
+            'error' => 'Temporary provider error',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee(__('aml.provider_monitoring'), false)
+            ->assertSee(__('aml.providers_waiting_over', ['minutes' => 5]), false)
+            ->assertSee('Tproviderwaiting', false)
+            ->assertSee('Tproviderfailed', false)
+            ->assertSee('Temporary provider error', false)
+            ->assertSee(__('aml.retry_provider', ['provider' => __('aml.publicaml.provider_goplus')]), false);
+    }
+
+    public function test_failed_goplus_address_provider_can_be_retried_without_creating_a_new_check(): void
+    {
+        Http::fake([
+            'https://api.gopluslabs.io/api/v1/address_security/*' => Http::response([
+                'code' => 1,
+                'message' => 'ok',
+                'result' => [
+                    'sanctioned' => '1',
+                    'money_laundering' => '0',
+                    'mixer' => '0',
+                ],
+            ]),
+        ]);
+        $user = User::factory()->create();
+        $check = Check::factory()->create([
+            'user_id' => $user->id,
+            'subject' => 'TFsbi5vFuxeWPLjAeybA75Z15PqqdFHFmf',
+            'chain_id' => 'tron',
+        ]);
+        CheckProviderResult::create([
+            'check_id' => $check->id,
+            'provider' => CheckProviderResult::PROVIDER_GOPLUS,
+            'status' => CheckProviderResult::STATUS_FAILED,
+            'error' => 'Previous TLS verification failure',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('checks.providers.goplus.retry', $check))
+            ->assertRedirect(route('checks.show', $check))
+            ->assertSessionHas('status', __('aml.provider_retry_succeeded', [
+                'provider' => __('aml.publicaml.provider_goplus'),
+            ]));
+
+        $this->assertSame(1, Check::query()->where('subject', $check->subject)->count());
+        $this->assertSame(
+            CheckProviderResult::STATUS_COMPLETED,
+            $check->providerResult(CheckProviderResult::PROVIDER_GOPLUS)->status
+        );
+        $this->assertSame(CheckVerdict::Block, $check->fresh()->verdict);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/api/v1/address_security/'));
     }
 
     public function test_report_puts_conclusion_before_flags(): void
@@ -575,6 +738,17 @@ class CheckScreeningTest extends TestCase
         );
 
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/api/v1/approval_security/'));
+    }
+
+    public function test_guide_page_renders_for_user(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('guide'))
+            ->assertOk()
+            ->assertSee(__('aml.guide_sections.0.title'), false)
+            ->assertSee(__('aml.guide_sections.7.title'), false);
     }
 
     private function fakeGoPlus(): void

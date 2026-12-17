@@ -5,6 +5,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\CheckController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GuideController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ScreeningCaseController;
@@ -35,6 +36,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/checks/{check}/status', [CheckController::class, 'status'])->name('checks.status');
     Route::post('/checks/{check}/enrich', [CheckController::class, 'enrich'])->name('checks.enrich');
     Route::post('/checks/{check}/rerun', [CheckController::class, 'rerun'])->name('checks.rerun');
+    Route::post('/checks/{check}/providers/goplus/retry', [CheckController::class, 'retryGoPlus'])->name('checks.providers.goplus.retry');
     Route::get('/checks/{check}/pdf', [CheckController::class, 'pdf'])->name('checks.pdf');
     Route::patch('/checks/{check}/verdict', [CheckController::class, 'updateVerdict'])->name('checks.verdict');
     Route::delete('/checks/{check}', [CheckController::class, 'destroy'])->name('checks.destroy');
@@ -47,6 +49,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/watch', [WatchItemController::class, 'store'])->name('watch.store');
     Route::patch('/watch/{watch}', [WatchItemController::class, 'update'])->name('watch.update');
     Route::delete('/watch/{watch}', [WatchItemController::class, 'destroy'])->name('watch.destroy');
+
+    Route::get('/guide', GuideController::class)->name('guide');
 
     Route::get('/activity', [ActivityLogController::class, 'index'])->name('activity.index');
 

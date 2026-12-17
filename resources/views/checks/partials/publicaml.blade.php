@@ -40,7 +40,7 @@
 @endphp
 
 @if ($pa !== null)
-    @if (! empty($coverage['incomplete']))
+    @if (! empty($coverage['incomplete']) && empty($coverage['waiting']))
         <div class="border-l-[3px] border-amber bg-amber/10 px-4 py-3 text-sm leading-6 text-amber">
             {{ __('aml.publicaml.coverage_incomplete') }}
             @if (! empty($coverage['missing']))
@@ -48,7 +48,7 @@
             @endif
         </div>
     @endif
-    <x-report-section :title="__('aml.publicaml.title')" :hint="__('aml.publicaml.primary_hint')">
+    <x-report-section id="publicaml-section" :title="__('aml.publicaml.title')" :hint="__('aml.publicaml.primary_hint')">
         <div class="space-y-5">
             <div class="flex flex-wrap items-center gap-3">
                 <span class="inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold"

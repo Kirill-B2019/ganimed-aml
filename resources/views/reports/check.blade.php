@@ -386,7 +386,7 @@
         @if ($paCovChips !== [])
             <p class="muted" style="font-size: 9px;">{{ implode(' · ', $paCovChips) }}</p>
         @endif
-        @if (! empty($coverage['incomplete']))
+        @if (! empty($coverage['incomplete']) && empty($coverage['waiting']))
             <p class="muted">{{ __('aml.publicaml.coverage_incomplete') }}@if (! empty($coverage['missing'])) ({{ implode(', ', $coverage['missing']) }})@endif</p>
         @endif
         <table class="sheet">

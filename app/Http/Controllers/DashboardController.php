@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 use App\Enums\CheckStatus;
 use App\Enums\CheckVerdict;
 use App\Models\Check;
+use App\Models\CheckProviderResult;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -40,6 +41,27 @@ class DashboardController extends Controller
             ->limit(12)
             ->get();
 
+        $providerResults = CheckProviderResult::query()
+            ->whereHas('check', fn ($checks) => $checks
+                ->when(! $user->is_admin, fn ($checks) => $checks->where('user_id', $user->id))
+                ->whereBetween('created_at', [$fromDay, $toDay])
+                ->whereIn('type', ['address', 'scan']));
+        $providerWaiting = (clone $providerResults)->whereIn('status', [
+            CheckProviderResult::STATUS_PENDING,
+            CheckProviderResult::STATUS_PROCESSING,
+        ]);
+        $providerIssues = (clone $providerResults)
+            ->whereIn('status', [
+                CheckProviderResult::STATUS_PENDING,
+                CheckProviderResult::STATUS_PROCESSING,
+                CheckProviderResult::STATUS_FAILED,
+            ])
+            ->with(['check.user'])
+            ->latest()
+            ->limit(10)
+            ->get();
+        $staleBefore = now()->subMinutes(5);
+
         $goplusUsage = null;
         if ($user->is_admin) {
             $goplusUsage = [
@@ -53,6 +75,14 @@ class DashboardController extends Controller
             'stats' => $stats,
             'latest' => $latest,
             'queue' => $queue,
+            'providerWaitingCount' => (clone $providerWaiting)->count(),
+            'providerFailedCount' => (clone $providerResults)
+                ->where('status', CheckProviderResult::STATUS_FAILED)
+                ->count(),
+            'providerStaleCount' => (clone $providerWaiting)
+                ->where('created_at', '<=', $staleBefore)
+                ->count(),
+            'providerIssues' => $providerIssues,
             'goplusUsage' => $goplusUsage,
             'from' => $fromDay->toDateString(),
             'to' => $toDay->toDateString(),

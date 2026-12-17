@@ -12,7 +12,13 @@
         <link rel="icon" href="{{ asset('images/logo-gnd-mark.png') }}" type="image/png">
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="auth-page">
+    <body
+        class="auth-page"
+        x-data="processingGate()"
+        data-processing-title="{{ __('aml.processing_title') }}"
+        data-processing-body="{{ __('aml.processing_body') }}"
+        data-processing-error="{{ __('aml.processing_error') }}"
+    >
         <main class="auth-shell">
             <a class="auth-brand" href="{{ route('login') }}" aria-label="{{ config('app.name') }}">
                 <x-application-logo variant="hero" />
@@ -31,5 +37,6 @@
                 <span>© {{ date('Y') }} {{ config('app.name') }}</span>
             </footer>
         </main>
+        <x-processing-overlay />
     </body>
 </html>

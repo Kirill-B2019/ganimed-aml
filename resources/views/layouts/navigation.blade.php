@@ -24,6 +24,9 @@
                     <x-nav-link :href="route('tokens.index')" :active="request()->routeIs('tokens.*')">
                         {{ __('aml.api') }}
                     </x-nav-link>
+                    <x-nav-link :href="route('guide')" :active="request()->routeIs('guide')">
+                        {{ __('aml.guide') }}
+                    </x-nav-link>
                     @if (auth()->user()->is_admin)
                         <x-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">
                             {{ __('aml.users') }}
@@ -96,6 +99,7 @@
             <x-responsive-nav-link :href="route('profile.edit')" :active="request()->routeIs('profile.*')">{{ __('aml.profile') }}</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('activity.index')" :active="request()->routeIs('activity.*')">{{ __('aml.activity') }}</x-responsive-nav-link>
             <x-responsive-nav-link :href="route('tokens.index')" :active="request()->routeIs('tokens.*')">{{ __('aml.api') }}</x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('guide')" :active="request()->routeIs('guide')">{{ __('aml.guide') }}</x-responsive-nav-link>
             @if (auth()->user()->is_admin)
                 <x-responsive-nav-link :href="route('users.index')" :active="request()->routeIs('users.*')">{{ __('aml.users') }}</x-responsive-nav-link>
             @endif

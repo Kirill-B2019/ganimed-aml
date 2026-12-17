@@ -35,7 +35,7 @@ class PublicAmlCheckFlowTest extends TestCase
         config()->set('onchain.retry_ms', 0);
     }
 
-    private function fakeGoPlusClear(): void
+    private function fakeGoPlusClear(?array $publicAmlResponse = null): void
     {
         Http::fake([
             'https://api.gopluslabs.io/api/v1/address_security/*' => Http::response([
@@ -62,7 +62,7 @@ class PublicAmlCheckFlowTest extends TestCase
                     'approvals' => ['risk_num' => 0],
                 ],
             ]),
-            'https://intelapi.publicaml.org/*' => Http::response($this->publicAmlLow()),
+            'https://intelapi.publicaml.org/*' => Http::response($publicAmlResponse ?? $this->publicAmlLow()),
             'https://api.trongrid.io/*' => Http::response(['data' => []], 200),
             'https://apilist.tronscanapi.com/*' => Http::response([], 200),
             'https://api.trongrid.io' => Http::response(['data' => []], 200),
@@ -126,6 +126,57 @@ class PublicAmlCheckFlowTest extends TestCase
         $this->assertNotNull($goplus);
         $this->assertSame('completed', $goplus->status);
 
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'intelapi.publicaml.org/v2/enrich'));
+    }
+
+    public function test_queued_publicaml_check_is_visible_as_pending_until_worker_runs(): void
+    {
+        $this->fakeGoPlusClear();
+        Queue::fake();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/checks/address', [
+            'address' => self::TRON_ADDRESS,
+            'chain_id' => 'tron',
+        ])->assertRedirect();
+
+        $check = Check::query()->where('subject', self::TRON_ADDRESS)->latest()->firstOrFail();
+        $publicAml = $check->providerResult(CheckProviderResult::PROVIDER_PUBLICAML);
+
+        $this->assertNotNull($publicAml);
+        $this->assertSame(CheckProviderResult::STATUS_PENDING, $publicAml->status);
+        Queue::assertPushed(ProcessPublicAmlCheck::class);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'intelapi.publicaml.org/v2/enrich'));
+    }
+
+    public function test_rerun_forces_a_fresh_publicaml_request_instead_of_reusing_previous_result(): void
+    {
+        $this->fakeGoPlusClear($this->publicAmlResponse('HIGH', 80));
+        $user = User::factory()->create();
+        $previous = Check::factory()->create([
+            'user_id' => $user->id,
+            'type' => \App\Enums\CheckType::Address,
+            'subject' => self::TRON_ADDRESS,
+            'chain_id' => 'tron',
+            'status' => CheckStatus::Completed,
+        ]);
+        $previous->providerResults()->create([
+            'provider' => CheckProviderResult::PROVIDER_PUBLICAML,
+            'status' => CheckProviderResult::STATUS_COMPLETED,
+            'risk_score' => 5,
+            'risk_level' => 'LOW',
+            'payload' => ['risk' => ['score' => 5, 'level' => 'LOW']],
+            'checked_at' => now(),
+        ]);
+
+        $this->actingAs($user)->post(route('checks.rerun', $previous))->assertRedirect();
+
+        $fresh = Check::query()->where('previous_check_id', $previous->id)->firstOrFail();
+        $publicAml = $fresh->providerResult(CheckProviderResult::PROVIDER_PUBLICAML);
+
+        $this->assertNotNull($publicAml);
+        $this->assertSame('HIGH', $publicAml->risk_level);
+        $this->assertSame(80, $publicAml->risk_score);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'intelapi.publicaml.org/v2/enrich'));
     }
 

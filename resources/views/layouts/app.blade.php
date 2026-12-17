@@ -17,6 +17,7 @@
         x-data="processingGate()"
         data-processing-title="{{ __('aml.processing_title') }}"
         data-processing-body="{{ __('aml.processing_body') }}"
+        data-processing-error="{{ __('aml.processing_error') }}"
     >
         <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-lime focus:px-3 focus:py-2 focus:text-ink">{{ __('aml.skip_content') }}</a>
         <div class="min-h-screen flex flex-col">

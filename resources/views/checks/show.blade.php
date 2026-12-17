@@ -8,6 +8,7 @@
         $pieMax = max(1, collect($tokenPieSlices ?? [])->sum('value'));
         $inflowMax = max(1, collect($inflowBars ?? [])->max('value') ?? 1);
         $hotFlags = $hotFlags ?? [];
+        $leadingFactors = collect($hotFlags)->sortByDesc('points')->take(3);
         $quietFlags = $quietFlags ?? [];
         $hotRadarAxes = $hotRadarAxes ?? [];
         $quietRadarCount = $quietRadarCount ?? 0;
@@ -76,7 +77,9 @@
                 enrichUrl: @js(route('checks.enrich', $check)),
                 scanTitle: @js(__('aml.processing_title')),
                 scanBody: @js(__('aml.processing_scan')),
+                providerBody: @js(__('aml.processing_providers')),
                 enrichBody: @js(__('aml.processing_onchain')),
+                networkErrorBody: @js(__('aml.processing_error')),
             })"
         @endif
     >
@@ -100,14 +103,22 @@
                             · {{ $sources }}
                             · #{{ $check->id }}
                         </p>
-                        @if (! empty($freshness['goplus']))
+                        @if (! empty($freshness['goplus']) || ! empty($freshness['publicaml']) || ! empty($freshness['trongrid']))
                             <p class="mt-1 text-xs text-muted">
-                                {{ __('aml.freshness_goplus') }} · {{ $freshness['goplus'] }}
+                                @if (! empty($freshness['goplus']))
+                                    {{ __('aml.freshness_goplus') }} · {{ $freshness['goplus'] }}
+                                @endif
+                                @if (! empty($freshness['publicaml']))
+                                    @if (! empty($freshness['goplus'])) · @endif
+                                    PublicAML · {{ $freshness['publicaml'] }}
+                                @endif
                                 @if (! empty($freshness['trongrid']))
-                                    · {{ __('aml.freshness_trongrid') }} · {{ $freshness['trongrid'] }}
+                                    @if (! empty($freshness['goplus']) || ! empty($freshness['publicaml'])) · @endif
+                                    {{ __('aml.freshness_trongrid') }} · {{ $freshness['trongrid'] }}
                                 @endif
                                 @if (! empty($freshness['tx_window']))
-                                    · {{ __('aml.freshness_window', ['n' => $freshness['tx_window']]) }}
+                                    @if (! empty($freshness['goplus']) || ! empty($freshness['publicaml']) || ! empty($freshness['trongrid'])) · @endif
+                                    {{ __('aml.freshness_window', ['n' => $freshness['tx_window']]) }}
                                 @endif
                             </p>
                         @endif
@@ -125,7 +136,7 @@
                         </div>
                     </div>
                     <div>
-                        <div class="text-[11px] uppercase tracking-[0.08em] text-muted">{{ __('aml.flag_score') }}</div>
+                        <div class="text-[11px] uppercase tracking-[0.08em] text-muted">{{ __('aml.overall_risk_score') }}</div>
                         <div
                             @class([
                                 'mt-1 text-2xl font-semibold tabular-nums tracking-tight',
@@ -134,6 +145,7 @@
                             ])
                             @style(['color: '.($riskGrade?->swatch() ?? '') => (bool) $riskGrade])
                         >{{ $check->risk_score ?? '—' }}</div>
+                        <p class="mt-1 max-w-xs text-xs leading-5 text-muted">{{ __('aml.overall_risk_score_hint') }}</p>
                         @if ($riskGrade)
                             <p class="mt-1 text-sm font-medium" style="color: {{ $riskGrade->swatch() }}">{{ $riskGrade->label() }}</p>
                             <p class="mt-0.5 text-xs text-muted">{{ $riskGrade->range() }} · {{ $riskGrade->hint() }}</p>
@@ -152,6 +164,24 @@
                         @foreach ($conclusion as $paragraph)
                             <p>{{ $paragraph }}</p>
                         @endforeach
+                        @if ($leadingFactors->isNotEmpty())
+                            <div class="rounded-md border border-line bg-elevated/40 px-4 py-3">
+                                <div class="mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">{{ __('aml.decision_factors') }}</div>
+                                <ul class="space-y-1.5 text-sm leading-5">
+                                    @foreach ($leadingFactors as $factor)
+                                        <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                                            <span>{{ $factor['meaning'] }}</span>
+                                            @if (($factor['points'] ?? 0) > 0)
+                                                <span class="shrink-0 font-mono text-amber">+{{ $factor['points'] }}</span>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                                @if (count($hotFlags) > $leadingFactors->count())
+                                    <p class="mt-2 text-xs text-muted">{{ __('aml.decision_factors_more', ['count' => count($hotFlags) - $leadingFactors->count()]) }}</p>
+                                @endif
+                            </div>
+                        @endif
                     </div>
                 @endif
 
@@ -162,6 +192,29 @@
                     </div>
                 @endif
             </div>
+
+            <nav class="flex gap-2 overflow-x-auto pb-1 text-xs [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="{{ __('aml.report_sections') }}">
+                <a href="#check-object" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.object_title') }}</a>
+                @if ($isWalletReport)
+                    <a href="#provider-coverage" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.publicaml.providers_title') }}</a>
+                    @if ($publicAml)
+                        <a href="#publicaml-section" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">PublicAML</a>
+                    @endif
+                    @if ($check->isCompleted())
+                        <a href="#risk-factors" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.why_title') }}</a>
+                    @endif
+                    @if ($showOnchain)
+                        <a href="#wallet-control" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.control') }}</a>
+                        <a href="#wallet-assets" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.balances') }}</a>
+                        <a href="#wallet-graph" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.wallet_graph') }}</a>
+                        <a href="#wallet-inflows" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.inflows') }}</a>
+                        <a href="#wallet-outflows" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.outflows') }}</a>
+                    @endif
+                @endif
+                @if (($activityLogs ?? null) && $activityLogs->isNotEmpty())
+                    <a href="#check-activity" class="shrink-0 rounded-full border border-line2 px-3 py-1.5 text-muted hover:border-lime/50 hover:text-mist">{{ __('aml.activity') }}</a>
+                @endif
+            </nav>
 
             @if (! empty($delta))
                 <x-report-section :title="__('aml.delta_title')">
@@ -288,7 +341,7 @@
                 </x-report-section>
             @endif
 
-            <x-report-section :title="__('aml.object_title')">
+            <x-report-section id="check-object" :title="__('aml.object_title')">
                 <table class="w-full text-sm">
                     <thead>
                         <tr class="text-left text-xs text-muted">
@@ -374,17 +427,93 @@
             @endif
 
             @if ($isWalletReport)
+                @php
+                    $coverageTotal = (int) ($coverage['total'] ?? 0);
+                    $coverageAnswered = (int) ($coverage['answered'] ?? 0);
+                    $coverageStatus = $coverageTotal === 0
+                        ? 'unknown'
+                        : (($coverage['waiting'] ?? false)
+                            ? 'waiting'
+                            : (! empty($coverage['incomplete']) ? 'incomplete' : 'complete'));
+                    $coverageTone = match ($coverageStatus) {
+                        'complete' => 'border-teal/30 bg-teal/10 text-teal',
+                        'incomplete' => 'border-amber/30 bg-amber/10 text-amber',
+                        'waiting' => 'border-sky/30 bg-sky/10 text-sky',
+                        default => 'border-line bg-elevated text-muted',
+                    };
+                @endphp
+                <x-report-section id="provider-coverage" :title="__('aml.publicaml.providers_title')">
+                    <div class="space-y-4">
+                        <div class="border px-4 py-3 text-sm {{ $coverageTone }}" role="status">
+                            <span class="font-semibold">{{ __('aml.coverage_'.$coverageStatus) }}</span>
+                            <span class="ml-1">{{ __('aml.coverage_summary_'.$coverageStatus, ['answered' => $coverageAnswered, 'total' => $coverageTotal]) }}</span>
+                            @if (in_array($coverageStatus, ['waiting', 'incomplete'], true) && ! empty($coverage['missing']))
+                                <span class="mt-1 block text-xs">{{ __('aml.coverage_missing') }}: {{ implode(', ', $coverage['missing']) }}</span>
+                            @endif
+                        </div>
+                        @if (($providersSummary ?? []) !== [])
+                            <div class="overflow-x-auto">
+                                <table class="ui-table">
+                                    <thead>
+                                        <tr>
+                                            <th>{{ __('aml.publicaml.provider') }}</th>
+                                            <th>{{ __('aml.publicaml.provider_status') }}</th>
+                                            <th>{{ __('aml.publicaml.provider_score') }}</th>
+                                            <th>{{ __('aml.publicaml.provider_checked') }}</th>
+                                            <th>{{ __('aml.publicaml.provider_error') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($providersSummary as $provider)
+                                            @php
+                                                $providerStatusTone = match ($provider['status']) {
+                                                    'completed', 'not_found' => 'text-teal',
+                                                    'pending', 'processing' => 'text-amber',
+                                                    'failed' => 'text-rose',
+                                                    default => 'text-muted',
+                                                };
+                                                $providerStatusLabel = __('aml.publicaml.status_'.$provider['status']);
+                                                $providerName = __('aml.publicaml.provider_'.$provider['provider']);
+                                            @endphp
+                                            <tr>
+                                                <td class="font-medium">{{ $providerName === 'aml.publicaml.provider_'.$provider['provider'] ? $provider['provider'] : $providerName }}</td>
+                                                <td class="{{ $providerStatusTone }}">{{ $providerStatusLabel === 'aml.publicaml.status_'.$provider['status'] ? $provider['status'] : $providerStatusLabel }}</td>
+                                                <td class="font-mono tabular-nums">
+                                                    @if ($provider['risk_score'] !== null || $provider['risk_level'])
+                                                        {{ $provider['risk_score'] ?? '—' }}{{ $provider['risk_level'] ? ' · '.$provider['risk_level'] : '' }}
+                                                    @else
+                                                        —
+                                                    @endif
+                                                </td>
+                                                <td class="whitespace-nowrap text-muted">
+                                                    @if ($provider['checked_at'])
+                                                        {{ $provider['checked_at'] }}
+                                                    @elseif ($provider['waiting_for'])
+                                                        <span class="text-amber">{{ __('aml.provider_waiting_since', ['time' => $provider['waiting_for']]) }}</span>
+                                                    @else
+                                                        —
+                                                    @endif
+                                                </td>
+                                                <td class="max-w-xs text-rose">{{ $provider['error'] ?? '—' }}</td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
+                    </div>
+                </x-report-section>
                 @include('checks.partials.publicaml')
             @endif
 
             @if ($check->isCompleted())
-                <x-report-section :title="__('aml.why_title')">
+                <x-report-section id="risk-factors" :title="__('aml.why_title')">
                     @include('checks.partials.flag-table', ['rows' => $hotFlags])
                 </x-report-section>
             @endif
 
             @if ($showOnchain)
-                <x-report-section :title="__('aml.control')">
+                <x-report-section id="wallet-control" :title="__('aml.control')">
                     <p class="text-sm leading-6 text-mist">{{ $controlNarrative }}</p>
                     @if (! empty($signerRows))
                         <table class="mt-3 w-full text-sm">
@@ -415,7 +544,7 @@
                     @endif
                 </x-report-section>
 
-                <x-report-section :title="__('aml.asset_narrative')" :hint="__('aml.onchain_source').': '.($onchain['source'] ?? '—')">
+                <x-report-section id="wallet-assets" :title="__('aml.asset_narrative')" :hint="__('aml.onchain_source').': '.($onchain['source'] ?? '—')">
                     @if (! empty($assetNarrative))
                         <p class="text-sm leading-7 text-mist">{{ $assetNarrative }}</p>
                     @endif
@@ -531,11 +660,11 @@
                     </x-report-card>
                 </div>
 
-                <x-report-section :title="__('aml.wallet_graph')" :hint="__('aml.wallet_graph_hint')">
+                <x-report-section id="wallet-graph" :title="__('aml.wallet_graph')" :hint="__('aml.wallet_graph_hint')">
                     @include('checks.partials.inflow-graph')
                 </x-report-section>
 
-                <x-report-section :title="__('aml.inflows')" :hint="__('aml.inflow_hint')">
+                <x-report-section id="wallet-inflows" :title="__('aml.inflows')" :hint="__('aml.inflow_hint')">
                     @if (! empty($inflowBars) && collect($inflowBars)->sum('value') > 0)
                         <h3 class="text-sm font-semibold text-mist">{{ __('aml.inflow_bar_title') }}</h3>
                         <div class="mt-3 space-y-2">
@@ -560,7 +689,7 @@
                     @endif
                 </x-report-section>
 
-                <x-report-section :title="__('aml.outflows')" :hint="__('aml.outflow_hint')">
+                <x-report-section id="wallet-outflows" :title="__('aml.outflows')" :hint="__('aml.outflow_hint')">
                     @if (empty($outflowRows))
                         <p class="text-sm text-muted">{{ __('aml.no_outflows') }}</p>
                     @else
@@ -642,7 +771,7 @@
             @endif
 
             @if (($activityLogs ?? null) && $activityLogs->isNotEmpty())
-                <x-report-section :title="__('aml.activity')">
+                <x-report-section id="check-activity" :title="__('aml.activity')">
                     <div class="overflow-x-auto">
                         <table class="ui-table">
                             <thead>

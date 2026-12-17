@@ -9,6 +9,7 @@ use App\Enums\RiskGrade;
 use App\Models\Check;
 use App\Models\CheckProviderResult;
 use App\Models\User;
+use App\Services\Checks\ProviderCoverageService;
 use App\Support\MskTime;
 use App\Support\TronAddress;
 use App\Services\Onchain\AssetNarrativeService;
@@ -52,6 +53,7 @@ class CheckReportPresenter
         private WalletUsdValuationService $usd,
         private RiskScoringService $scoring,
         private WalletGraphChart $graphChart,
+        private ProviderCoverageService $coverageService,
     ) {}
 
     /**
@@ -123,8 +125,8 @@ class CheckReportPresenter
             'hotFlags' => $hotFlags,
             'quietFlags' => $quietFlags,
             'publicAml' => $publicAml,
-            'providersSummary' => $isWalletReport ? $this->providersSummary($check) : [],
-            'coverage' => $isWalletReport ? $this->coverageData($check) : null,
+            'providersSummary' => $isWalletReport ? $this->coverageService->providersSummary($check, $onchain) : [],
+            'coverage' => $isWalletReport ? $this->coverageService->summary($check, $onchain) : null,
             'scoreBreakdown' => $check->isCompleted() ? $this->scoring->breakdown($check) : null,
             'riskGrade' => $riskGrade,
             'riskGradeLegend' => $riskGrade ? RiskGrade::legend() : [],
@@ -895,35 +897,6 @@ class CheckReportPresenter
     }
 
     /**
-     * @return array{incomplete: bool, missing: list<string>, answered: int, total: int}
-     */
-    private function coverageData(Check $check): array
-    {
-        $results = $check->providerResults;
-        $answered = $results->filter(fn (CheckProviderResult $r) => in_array($r->status, [
-            CheckProviderResult::STATUS_COMPLETED,
-            CheckProviderResult::STATUS_NOT_FOUND,
-        ], true));
-        $missing = $results
-            ->filter(fn (CheckProviderResult $r) => in_array($r->status, [
-                CheckProviderResult::STATUS_FAILED,
-                CheckProviderResult::STATUS_PROCESSING,
-                CheckProviderResult::STATUS_PENDING,
-            ], true))
-            ->pluck('provider')
-            ->unique()
-            ->values()
-            ->all();
-
-        return [
-            'incomplete' => $missing !== [] || ($results->isNotEmpty() && $answered->isEmpty()),
-            'missing' => $missing,
-            'answered' => $answered->count(),
-            'total' => $results->count(),
-        ];
-    }
-
-    /**
      * Selected PublicAML axis categories for the entity card.
      *
      * @param  array<string, mixed>|null  $axes
@@ -1337,27 +1310,6 @@ class CheckReportPresenter
             'CRITICAL' => 'critical',
             default => 'none',
         };
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function providersSummary(Check $check): array
-    {
-        return $check->providerResults()
-            ->orderBy('provider')
-            ->get()
-            ->map(fn (CheckProviderResult $r) => [
-                'provider' => $r->provider,
-                'status' => $r->status,
-                'verdict' => $r->verdict,
-                'risk_score' => $r->risk_score,
-                'risk_level' => $r->risk_level,
-                'checked_at' => $r->checked_at ? MskTime::format($r->checked_at) : null,
-                'error' => $r->error,
-            ])
-            ->values()
-            ->all();
     }
 
     /**

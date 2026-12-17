@@ -13,23 +13,27 @@ use App\Jobs\ProcessWalletBatchJob;
 use App\Models\Check;
 use App\Models\ScreeningCase;
 use App\Services\Checks\CheckOverrideService;
+use App\Services\Checks\ProviderCoverageService;
 use App\Services\Onchain\OnchainEnrichmentService;
 use App\Services\Ops\ActivityLogger;
 use App\Services\Reports\CheckPdfService;
 use App\Services\Reports\CheckReportPresenter;
 use App\Services\Screening\ScreeningService;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CheckController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ProviderCoverageService $coverageService): View
     {
         $user = $request->user();
+        $this->validateHistoryFilters($request);
 
-        $checks = $this->filteredChecks($request)
+        $checks = $this->filteredChecks($request, $coverageService)
             ->with('user')
             ->latest()
             ->paginate(20)
@@ -38,9 +42,10 @@ class CheckController extends Controller
         return view('checks.index', compact('checks'));
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, ProviderCoverageService $coverageService): StreamedResponse
     {
-        $rows = $this->filteredChecks($request)->with('user')->latest()->get();
+        $this->validateHistoryFilters($request);
+        $rows = $this->filteredChecks($request, $coverageService)->with('user')->latest()->get();
         $filename = 'checks_'.now()->format('Y-m-d_H-i-s').'.csv';
 
         return response()->streamDownload(function () use ($rows) {
@@ -136,6 +141,36 @@ class CheckController extends Controller
         return redirect()
             ->route('checks.show', $fresh)
             ->with('status', __('aml.check_completed'));
+    }
+
+    public function retryGoPlus(Request $request, Check $check, ScreeningService $screening, ActivityLogger $logger): RedirectResponse
+    {
+        $this->authorizeCheck($request, $check);
+        abort_unless($check->type === \App\Enums\CheckType::Address, 422);
+        abort_unless(
+            $check->providerResult(\App\Models\CheckProviderResult::PROVIDER_GOPLUS)?->status
+                === \App\Models\CheckProviderResult::STATUS_FAILED,
+            409,
+            __('aml.provider_retry_not_available')
+        );
+
+        $result = $screening->retryGoPlusAddress($check);
+        $logger->record($request->user(), 'provider_retry', $check, [
+            'provider' => \App\Models\CheckProviderResult::PROVIDER_GOPLUS,
+            'status' => $result->status,
+        ]);
+
+        return redirect()
+            ->route('checks.show', $check)
+            ->with(
+                $result->status === \App\Models\CheckProviderResult::STATUS_COMPLETED ? 'status' : 'error',
+                $result->status === \App\Models\CheckProviderResult::STATUS_COMPLETED
+                    ? __('aml.provider_retry_succeeded', ['provider' => __('aml.publicaml.provider_goplus')])
+                    : __('aml.provider_retry_failed', [
+                        'provider' => __('aml.publicaml.provider_goplus'),
+                        'error' => $result->error,
+                    ])
+            );
     }
 
     public function updateVerdict(UpdateCheckVerdictRequest $request, Check $check, CheckOverrideService $overrides): RedirectResponse
@@ -288,7 +323,7 @@ class CheckController extends Controller
         abort_unless($request->user()->is_admin || $check->user_id === $request->user()->id, 403);
     }
 
-    private function filteredChecks(Request $request)
+    private function filteredChecks(Request $request, ProviderCoverageService $coverageService)
     {
         $user = $request->user();
 
@@ -297,9 +332,39 @@ class CheckController extends Controller
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->string('type')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->when($request->filled('verdict'), fn ($q) => $q->where('verdict', $request->string('verdict')))
+            ->when($request->filled('chain'), fn ($q) => $q->where('chain_id', $request->string('chain')))
+            ->when($request->filled('score_min'), fn ($q) => $q->where('risk_score', '>=', $request->integer('score_min')))
+            ->when($request->filled('score_max'), fn ($q) => $q->where('risk_score', '<=', $request->integer('score_max')))
+            ->when($request->filled('coverage'), fn ($q) => $coverageService->filter($q, (string) $request->input('coverage')))
             ->when($request->filled('q'), fn ($q) => $q->where('subject', 'like', '%'.$request->string('q').'%'))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->date('from')))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->date('to')));
+    }
+
+    private function validateHistoryFilters(Request $request): void
+    {
+        $validator = Validator::make($request->query(), [
+            'coverage' => ['nullable', 'in:complete,incomplete,unknown'],
+            'score_min' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'score_max' => ['nullable', 'integer', 'min:0', 'max:100'],
+        ]);
+
+        $validator->after(function ($validator) {
+            $data = $validator->getData();
+            if (isset($data['score_min'], $data['score_max'])
+                && is_numeric($data['score_min']) && is_numeric($data['score_max'])
+                && (int) $data['score_max'] < (int) $data['score_min']) {
+                $validator->errors()->add('score_max', __('aml.score_range_invalid'));
+            }
+        });
+
+        if ($validator->fails()) {
+            throw new HttpResponseException(
+                redirect()->route('checks.index')
+                    ->withErrors($validator)
+                    ->withInput($request->query())
+            );
+        }
     }
 
     /**
