@@ -104,6 +104,12 @@ class ProviderCoverageService
                 ], true) && $result->created_at
                     ? $result->created_at->locale(app()->getLocale())->diffForHumans()
                     : null,
+                'waiting_since' => in_array($result->status, [
+                    CheckProviderResult::STATUS_PENDING,
+                    CheckProviderResult::STATUS_PROCESSING,
+                ], true) && $result->created_at
+                    ? $result->created_at->timestamp
+                    : null,
                 'error' => $result->error,
             ])
             ->values()
@@ -120,6 +126,7 @@ class ProviderCoverageService
                     ? MskTime::format((string) $onchain['fetched_at'])
                     : null,
                 'waiting_for' => null,
+                'waiting_since' => null,
                 'error' => $onchain['error'] ?? null,
             ];
         }

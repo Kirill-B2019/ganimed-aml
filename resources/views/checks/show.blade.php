@@ -15,6 +15,8 @@
         $freshness = $freshness ?? [];
         $delta = $delta ?? null;
         $providersPending = in_array($publicAml['status'] ?? null, ['pending', 'processing'], true);
+        $providerWaitRow = collect($providersSummary ?? [])->firstWhere('provider', 'publicaml');
+        $providerWaitStartedAt = $providerWaitRow['waiting_since'] ?? $check->created_at?->timestamp;
     @endphp
 
     <div class="sticky top-16 z-20 border-b border-line bg-ink/95 backdrop-blur-sm">
@@ -452,6 +454,25 @@
                                 'total' => $coverageTotal,
                                 'missing' => implode(', ', $coverage['missing'] ?? []),
                             ]) }}</span>
+                            @if ($coverageStatus === 'waiting' && in_array($publicAml['status'] ?? null, ['pending', 'processing'], true))
+                                <div
+                                    class="mt-2 space-y-2"
+                                    x-data="providerWaitTimer({
+                                        startedAt: {{ (int) ($providerWaitStartedAt ?? now()->timestamp) }},
+                                        status: @js($publicAml['status']),
+                                    })"
+                                >
+                                    <p class="text-xs">
+                                        {{ __('aml.provider_elapsed') }}
+                                        <span class="font-mono font-semibold tabular-nums" x-text="formatted"></span>
+                                        <span>{{ __('aml.provider_elapsed_units') }}</span>
+                                    </p>
+                                    <div x-cloak x-show="delayed" class="border-l-2 border-amber pl-3 text-xs leading-5 text-amber" role="status">
+                                        <p x-show="status === 'pending'">{{ __('aml.provider_queue_delayed') }}</p>
+                                        <p x-show="status === 'processing'">{{ __('aml.provider_processing_delayed') }}</p>
+                                    </div>
+                                </div>
+                            @endif
                             @if ($coverageStatus === 'incomplete' && ! empty($coverage['missing']))
                                 <span class="mt-1 block text-xs">{{ __('aml.coverage_missing') }}: {{ implode(', ', $coverage['missing']) }}</span>
                             @endif

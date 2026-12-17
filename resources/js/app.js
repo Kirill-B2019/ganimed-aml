@@ -21,7 +21,7 @@ document.addEventListener('alpine:init', () => {
                 const detail = event.detail || {};
                 this.title = detail.title || root.dataset.processingTitle || this.title;
                 this.body = detail.body || root.dataset.processingBody || this.body;
-                this.canClose = false;
+                this.canClose = detail.canClose === true;
                 this.show();
             });
             window.addEventListener('processing-error', (event) => {
@@ -100,7 +100,11 @@ document.addEventListener('alpine:init', () => {
 
             if (opts.providersPending) {
                 window.dispatchEvent(new CustomEvent('processing-open', {
-                    detail: { title: opts.scanTitle || '', body: opts.providerBody || opts.scanBody || '' },
+                    detail: {
+                        title: opts.scanTitle || '',
+                        body: opts.providerBody || opts.scanBody || '',
+                        canClose: true,
+                    },
                 }));
                 this.poll();
             }
@@ -124,6 +128,28 @@ document.addEventListener('alpine:init', () => {
                         detail: {
                             title: opts.scanTitle || '',
                             body: opts.networkErrorBody || '',
+                        },
+                    }));
+
+                    Alpine.data('providerWaitTimer', (opts) => ({
+                        status: opts.status,
+                        elapsed: 0,
+                        formatted: '0:00',
+                        delayed: false,
+                        init() {
+                            const update = () => {
+                                this.elapsed = Math.max(0, Math.floor(Date.now() / 1000) - opts.startedAt);
+                                const minutes = Math.floor(this.elapsed / 60);
+                                const seconds = this.elapsed % 60;
+                                this.formatted = `${minutes}:${String(seconds).padStart(2, '0')}`;
+                                this.delayed = this.elapsed >= 300;
+                            };
+
+                            update();
+                            this.timer = window.setInterval(update, 1000);
+                        },
+                        destroy() {
+                            window.clearInterval(this.timer);
                         },
                     }));
                 });
